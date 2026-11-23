@@ -946,6 +946,7 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
                 if (text.back() == L' ') /* trailing invisible blanks might be confusing */ {
                     size_t p = text.find_last_not_of(L' ');
                     if (p == std::wstring::npos) p = 0;
+                    else ++p;
                     for (; p < text.length(); ++p) text[p] = L'·';
                 }
                 if (text.length() > limit_width)
