@@ -83,8 +83,10 @@ inline struct CommonData {
     config<CopyMarkedSeparator> copyMarkedSeparator     = { "copy marked separator"     , CopyMarkedSeparator::Line };
     config<std::string>         copyMarkedSeparatorText = { "copy marked separator text", ""                        };
 
+    config<bool> compatMatch  = { "compatibility matches"  , false };
     config<bool> dotAll       = { "period matches all"     , false };
     config<bool> freeSpacing  = { "free spacing"           , false };
+    config<bool> ignoreMarks  = { "ignore marks"           , false };
     config<bool> matchCase    = { "match case"             , false };
     config<bool> wholeWord    = { "match whole word only"  , false };
     config<bool> uniWordBound = { "unicode word boundaries", true  };

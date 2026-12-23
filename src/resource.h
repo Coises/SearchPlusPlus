@@ -34,8 +34,10 @@
 #define IDC_SEARCH_DOTALL               1213
 #define IDC_SEARCH_WHOLEWORD            1214
 #define IDC_SEARCH_FREESPACING          1215
-#define IDC_SEARCH_UNICODEWORD          1216
-#define IDC_SEARCH_MESSAGE              1217
+#define IDC_SEARCH_IGNOREMARKS          1216
+#define IDC_SEARCH_UNICODEWORD          1217
+#define IDC_SEARCH_COMPAT               1218
+#define IDC_SEARCH_MESSAGE              1219
 #define IDC_SEARCH_PROGRESS_BAR         1401
 #define IDC_SEARCH_PROGRESS_MESSAGE     1402
 #define IDC_SETTINGS_DOCKING            1501

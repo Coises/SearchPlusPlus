@@ -162,8 +162,8 @@ bool SearchableFile::readBuffer(char* smallBuffer) {
 
     if (!smallBuffer || size > SmallBufferSize) {
         try {
-            buffer = std::make_unique<char[]>(static_cast<size_t>(size));
-            readInto = buffer.get();
+            buffer = std::make_unique<wchar_t[]>(static_cast<size_t>((size + 1) / 2));
+            readInto = reinterpret_cast<char*>(buffer.get());
         }
         catch (const std::exception& err) {
             error = ErrorType::Buffering;
@@ -385,7 +385,7 @@ bool SearchableFile::searchByLines(RegularExpression& rx) {
 
 void SearchableFile::stackBufferedReadAndSearch() {
     if (!open()) return;
-    char smallBuffer[SmallBufferSize];
+    alignas(wchar_t) char smallBuffer[SmallBufferSize];
     if (!readBuffer(smallBuffer)) return;
     trueSearch();
 }

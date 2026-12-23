@@ -39,6 +39,7 @@
     <ClInclude Include="src\nlohmann\json.hpp" />
     <ClInclude Include="src\NppHideLinesConstants.h" />
     <ClInclude Include="src\Numeric.h" />
+    <ClInclude Include="src\PlainTextSearch.h" />
     <ClInclude Include="src\ProgressInfo.h" />
     <ClInclude Include="src\RegexUTF16.h" />
     <ClInclude Include="src\RegularExpression.h" />
@@ -74,6 +75,7 @@
     <ClCompile Include="src\HitList.cpp" />
     <ClCompile Include="src\MakeVisible.cpp" />
     <ClCompile Include="src\Numeric.cpp" />
+    <ClCompile Include="src\PlainTextSearch.cpp" />
     <ClCompile Include="src\ProcessFileSearchResults.cpp" />
     <ClCompile Include="src\ProgressDialog.cpp" />
     <ClCompile Include="src\RegularExpression.cpp" />

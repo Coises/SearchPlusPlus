@@ -17,6 +17,7 @@
 #include "Framework/UnicodeFormatTranslation.h"
 #include "CommonData.h"
 #include "ProgressInfo.h"
+#include "PlainTextSearch.h"
 
 void makeCharsVisible(Scintilla::Position cpMin, Scintilla::Position cpMax, bool applyWhenPeeking);
 
@@ -24,16 +25,10 @@ void makeCharsVisible(Scintilla::Position cpMin, Scintilla::Position cpMax, bool
 namespace {
 
 struct ProgressInfoPlain : ProgressInfo {
-    std::string find;
+    PlainTextSearch pts;
     std::string repl;
     Scintilla::Position offset = 0;
     ProgressInfoPlain(SearchRequest& req) : ProgressInfo(req) {}
-};
-
-
-struct ProgressOpenDocumentsPlain : ProgressInfoPlain {
-    Scintilla::FindOption searchFlags = Scintilla::FindOption::None;
-    ProgressOpenDocumentsPlain(SearchRequest& req) : ProgressInfoPlain(req) {}
 };
 
 
@@ -44,38 +39,54 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
     bool wrap        = req.context->notFound();
 
     if (req.find.empty()) return req.error(L"Nothing to find.");
-    std::string find = req.find;
+//    std::string find = req.find;
     
-    plugin.getScintillaPointers(req.sciText);
-    if (sci.CodePage() != CP_UTF8) find = fromWide(utf8to16(find));
-    Scintilla::FindOption searchFlags = Scintilla::FindOption::None;
-    if (data.wholeWord) searchFlags |= Scintilla::FindOption::WholeWord;
-    if (data.matchCase) searchFlags |= Scintilla::FindOption::MatchCase;
-    sci.SetSearchFlags(searchFlags);
+//    plugin.getScintillaPointers(req.sciText);
+//    if (sci.CodePage() != CP_UTF8) find = fromWide(utf8to16(find));
+//    Scintilla::FindOption searchFlags = Scintilla::FindOption::None;
+//    if (data.wholeWord) searchFlags |= Scintilla::FindOption::WholeWord;
+//    if (data.matchCase) searchFlags |= Scintilla::FindOption::MatchCase;
+//    sci.SetSearchFlags(searchFlags);
 
     Scintilla::Position documentLength = sci.Length();
     Scintilla::Position searchFrom =
         backward ? (inSelection ? req.ranges.back() .cpMax : wrap ? documentLength : std::min(sci.Anchor(), sci.CurrentPos()))
                  : (inSelection ? req.ranges.front().cpMin : wrap ? 0              : std::max(sci.Anchor(), sci.CurrentPos()));
 
+    PlainTextSearch::Options ptsopt;
+    ptsopt.compatibility = data.compatMatch;
+    ptsopt.ignoreCase    = !data.matchCase;
+    ptsopt.ignoreMarks   = data.ignoreMarks;
+    ptsopt.wholeWord     = data.wholeWord;
+    PlainTextSearch pts(sci);
+    pts.find(req.find, ptsopt);
+
     for (size_t range = 0; range < req.ranges.size(); ++range) {
         auto r = req.ranges[backward ? req.ranges.size() - 1 - range : range];
-        if (backward) {
-            if (searchFrom <= r.cpMin) continue;
-            sci.SetTargetRange(std::min(searchFrom, r.cpMax), r.cpMin);
-        }
-        else {
-            if (searchFrom >= r.cpMax) continue;
-            sci.SetTargetRange(std::max(searchFrom, r.cpMin), r.cpMax);
 
-        }
-        Scintilla::Position found = sci.SearchInTarget(find);
-        if (found >= 0)
-            return req.found(found, sci.TargetEnd(), !postReplace  ? L"Match found."
-                                                   : backward      ? L"Match replaced; previous match found."
-                                                                   : L"Match replaced; next match found.");
-        if (found < -1)
-            return req.error(L"A Scintilla search error occurred (SEARCHINTARGET returned " + std::to_wstring(found) + L").");
+        if (pts.search(std::max(searchFrom, r.cpMin), r.cpMax))
+            return req.found(pts.position(), pts.position() + pts.length(),
+                !postReplace  ? L"Match found."
+              : backward      ? L"Match replaced; previous match found."
+                              : L"Match replaced; next match found.");
+
+
+//        if (backward) {
+//            if (searchFrom <= r.cpMin) continue;
+//            sci.SetTargetRange(std::min(searchFrom, r.cpMax), r.cpMin);
+//        }
+//        else {
+//            if (searchFrom >= r.cpMax) continue;
+//            sci.SetTargetRange(std::max(searchFrom, r.cpMin), r.cpMax);
+//
+//        }
+//        Scintilla::Position found = sci.SearchInTarget(find);
+//        if (found >= 0)
+//            return req.found(found, sci.TargetEnd(), !postReplace  ? L"Match found."
+//                                                   : backward      ? L"Match replaced; previous match found."
+//                                                                   : L"Match replaced; next match found.");
+//        if (found < -1)
+//            return req.error(L"A Scintilla search error occurred (SEARCHINTARGET returned " + std::to_wstring(found) + L").");
     }
 
     if (postReplace) return req.endRepl(L"Match replaced; no more matches found.");
@@ -126,19 +137,19 @@ bool progressiveSearch(ProgressInfo& pi) {
     auto& req      = pi.req;
 
     ProgressInfoPlain& pip = static_cast<ProgressInfoPlain&>(pi);
-    auto& find = pip.find;
     auto& offset = pip.offset;
 
     if (pi.rangeIndex >= req.ranges.size()) return false;
     Scintilla::CharacterRangeFull r = req.ranges[pi.rangeIndex];
     Scintilla::Position scanMax = std::min(rangeEnd, r.cpMax);
     if (position >= scanMax) return false;
-    sci.SetTargetRange(position + offset, scanMax + offset);
-    Scintilla::Position found = sci.SearchInTarget(find);
+    
+    bool searchSuccess = pip.pts.search(position + offset, scanMax + offset);
 
-    if (found >= 0) {
-        Scintilla::Position foundEnd = sci.TargetEnd();
-        Scintilla::Position length = foundEnd - found;
+    if (searchSuccess) {
+        Scintilla::Position found = pip.pts.position();
+        Scintilla::Position length = pip.pts.length();
+        Scintilla::Position foundEnd = found + length;
         position = foundEnd - offset;
         ++count;
         pip.preClear();
@@ -185,17 +196,13 @@ bool progressiveSearch(ProgressInfo& pi) {
                 sci.SetIndicatorValue(1);
                 sci.IndicatorFillRange(found, pip.repl.length());
             }
-            pip.offset += pip.repl.length() - pip.find.length();
+            pip.offset += pip.repl.length() - length;
             break;
         default:;
         }
     }
-    else if (found < -1) {
-        pi.result = SearchResult(L"A Scintilla search error occurred (SEARCHINTARGET returned " + std::to_wstring(found) + L").");
-        return false;
-    }
 
-    if (found == -1 || position >= r.cpMax) {
+    if (!searchSuccess || position >= r.cpMax) {
         if (++pi.rangeIndex >= req.ranges.size()) return false;
         position = req.ranges[pi.rangeIndex].cpMin;
     }
@@ -207,47 +214,42 @@ bool progressiveSearch(ProgressInfo& pi) {
 
 SearchResult multipleSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
+    PlainTextSearch::Options ptsopt;
+    ptsopt.compatibility = data.compatMatch;
+    ptsopt.ignoreCase    = !data.matchCase;
+    ptsopt.ignoreMarks   = data.ignoreMarks;
+    ptsopt.wholeWord     = data.wholeWord;
     ProgressInfoPlain pip(req);
     plugin.getScintillaPointers(req.sciText);
-    Scintilla::FindOption searchFlags = Scintilla::FindOption::None;
-    if (data.wholeWord) searchFlags |= Scintilla::FindOption::WholeWord;
-    if (data.matchCase) searchFlags |= Scintilla::FindOption::MatchCase;
-    sci.SetSearchFlags(searchFlags);
+    pip.pts.setup(sci);
+    if (!pip.pts.find(req.find, ptsopt)) return SearchResult(L"Cannot search with the specified string and options.");
     sci.SetIndicatorCurrent(data.markIndicator);
     sci.SetIndicatorValue(1);
-    if (auto cp = sci.CodePage(); cp != CP_UTF8) {
-        pip.find = fromWide(utf8to16(req.find), cp);
-        pip.repl = fromWide(utf8to16(req.repl), cp);
-    }
-    else {
-        pip.find = req.find;
-        pip.repl = req.repl;
-    }
+    if (auto cp = sci.CodePage(); cp != CP_UTF8) pip.repl = fromWide(utf8to16(req.repl), cp);
+                                            else pip.repl = req.repl;
     pip.exec(progressiveSearch);
     return pip.result;
 }
 
 
 void openDocumentsPrepare(ProgressInfo& pi) {
-    ProgressOpenDocumentsPlain& pip = static_cast<ProgressOpenDocumentsPlain&>(pi);
+    ProgressInfoPlain& pip = static_cast<ProgressInfoPlain&>(pi);
     pip.offset = 0;
-    if (auto cp = sci.CodePage(); cp != CP_UTF8) {
-        pip.find = fromWide(utf8to16(pip.req.find), cp);
-        pip.repl = fromWide(utf8to16(pip.req.repl), cp);
-    }
-    else {
-        pip.find = pip.req.find;
-        pip.repl = pip.req.repl;
-    }
-    sci.SetSearchFlags(pip.searchFlags);
+    pip.pts.setup(sci);
+    if (auto cp = sci.CodePage(); cp != CP_UTF8) pip.repl = fromWide(utf8to16(pip.req.repl), cp);
+                                            else pip.repl = pip.req.repl;
 }
 
 
 SearchResult openDocumentsSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
-    ProgressOpenDocumentsPlain pip(req);
-    if (data.wholeWord) pip.searchFlags |= Scintilla::FindOption::WholeWord;
-    if (data.matchCase) pip.searchFlags |= Scintilla::FindOption::MatchCase;
+    PlainTextSearch::Options ptsopt;
+    ptsopt.compatibility = data.compatMatch;
+    ptsopt.ignoreCase    = !data.matchCase;
+    ptsopt.ignoreMarks   = data.ignoreMarks;
+    ptsopt.wholeWord     = data.wholeWord;
+    ProgressInfoPlain pip(req);
+    if (!pip.pts.find(req.find, ptsopt)) return SearchResult(L"Cannot search with the specified string and options.");
     pip.openDocuments(progressiveSearch, openDocumentsPrepare);
     return pip.result;
 }

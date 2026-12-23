@@ -69,7 +69,7 @@ private:
 
     constexpr static int SmallBufferSize = 32 * 1024;
 
-    std::unique_ptr<char[]> buffer;
+    std::unique_ptr<wchar_t[]> buffer;
 
     char*  data    = 0;
     HANDLE file    = INVALID_HANDLE_VALUE;
