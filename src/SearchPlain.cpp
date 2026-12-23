@@ -39,15 +39,6 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
     bool wrap        = req.context->notFound();
 
     if (req.find.empty()) return req.error(L"Nothing to find.");
-//    std::string find = req.find;
-    
-//    plugin.getScintillaPointers(req.sciText);
-//    if (sci.CodePage() != CP_UTF8) find = fromWide(utf8to16(find));
-//    Scintilla::FindOption searchFlags = Scintilla::FindOption::None;
-//    if (data.wholeWord) searchFlags |= Scintilla::FindOption::WholeWord;
-//    if (data.matchCase) searchFlags |= Scintilla::FindOption::MatchCase;
-//    sci.SetSearchFlags(searchFlags);
-
     Scintilla::Position documentLength = sci.Length();
     Scintilla::Position searchFrom =
         backward ? (inSelection ? req.ranges.back() .cpMax : wrap ? documentLength : std::min(sci.Anchor(), sci.CurrentPos()))
@@ -69,24 +60,6 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
                 !postReplace  ? L"Match found."
               : backward      ? L"Match replaced; previous match found."
                               : L"Match replaced; next match found.");
-
-
-//        if (backward) {
-//            if (searchFrom <= r.cpMin) continue;
-//            sci.SetTargetRange(std::min(searchFrom, r.cpMax), r.cpMin);
-//        }
-//        else {
-//            if (searchFrom >= r.cpMax) continue;
-//            sci.SetTargetRange(std::max(searchFrom, r.cpMin), r.cpMax);
-//
-//        }
-//        Scintilla::Position found = sci.SearchInTarget(find);
-//        if (found >= 0)
-//            return req.found(found, sci.TargetEnd(), !postReplace  ? L"Match found."
-//                                                   : backward      ? L"Match replaced; previous match found."
-//                                                                   : L"Match replaced; next match found.");
-//        if (found < -1)
-//            return req.error(L"A Scintilla search error occurred (SEARCHINTARGET returned " + std::to_wstring(found) + L").");
     }
 
     if (postReplace) return req.endRepl(L"Match replaced; no more matches found.");
@@ -144,9 +117,9 @@ bool progressiveSearch(ProgressInfo& pi) {
     Scintilla::Position scanMax = std::min(rangeEnd, r.cpMax);
     if (position >= scanMax) return false;
     
-    bool searchSuccess = pip.pts.search(position + offset, scanMax + offset);
+    bool searchSuccess = pip.pts.search(position + offset, scanMax + offset, 250);
 
-    if (searchSuccess) {
+    if (searchSuccess && pip.pts.length()) {
         Scintilla::Position found = pip.pts.position();
         Scintilla::Position length = pip.pts.length();
         Scintilla::Position foundEnd = found + length;
@@ -200,7 +173,10 @@ bool progressiveSearch(ProgressInfo& pi) {
             break;
         default:;
         }
+        pip.pts.invalidate(req.command.verb == SearchCommand::ReplaceAll);
     }
+
+    if (searchSuccess && !pip.pts.length()) position = pip.pts.position() - offset;
 
     if (!searchSuccess || position >= r.cpMax) {
         if (++pi.rangeIndex >= req.ranges.size()) return false;
