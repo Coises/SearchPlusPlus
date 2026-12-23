@@ -60,7 +60,7 @@ namespace {
 
     LRESULT CALLBACK fixHiddenFirstLast(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR) {
         switch (uMsg) {
-        case WM_DESTROY:
+        case WM_NCDESTROY: /* in case NPPN_SHUTDOWN was never received */
             RemoveWindowSubclass(hWnd, fixHiddenFirstLast, uIdSubclass);
             break;
         case WM_NOTIFY:
@@ -198,12 +198,16 @@ extern "C" __declspec(dllexport) void beNotified(SCNotification *np) {
             npp(NPPM_ALLOCATEINDICATOR, 2, &zlmIndicator);
             npp(NPPM_ADDSCNMODIFIEDFLAGS, 0, SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT);                  
             data.bookMarker = static_cast<int>(npp(NPPM_GETBOOKMARKID, 0, 0));
+            HMODULE thisModule;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, 
+                reinterpret_cast<LPCWSTR>(plugin.dllInstance), &thisModule);
             SetWindowSubclass(plugin.nppData._nppHandle, fixHiddenFirstLast, 1, 0);
             plugin.startupOrShutdown = false;
             bufferActivated();
             break;
 
         case NPPN_SHUTDOWN:
+            RemoveWindowSubclass(plugin.nppData._nppHandle, fixHiddenFirstLast, 1);
             destroySearchDialogs();
             saveConfiguration();
             break;
