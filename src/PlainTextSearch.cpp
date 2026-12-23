@@ -151,7 +151,7 @@ struct Buffer {
 int Buffer::buf2doc(int p) {
     if (!edits.hasChanges()) return p;
     if (p <= 0) return 0;
-    if (p >= text.length()) return static_cast<int>(length);
+    if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(length);
     auto it = edits.getCoarseIterator();
     UErrorCode ec = U_ZERO_ERROR;
     return it.sourceIndexFromDestinationIndex(p, ec);
@@ -1044,7 +1044,7 @@ bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThres
             if ((options.ignoreMarks || options.compatibility) && (work1[i] & 0x80)) {
                 int j = i;
                 UChar32 u;
-                U8_NEXT(work1.data(), i, work1.length(), u);
+                U8_NEXT(work1.data(), i, static_cast<int>(work1.length()), u);
                 if (options.ignoreMarks && (U_GET_GC_MASK(u) & U_GC_M_MASK)) {
                     edits1.addReplace(i - j, 0);
                     continue;
@@ -1062,7 +1062,7 @@ bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThres
                 continue;
             }
             if (work1[i] == '\r') {
-                if (++i == work1.length() || work1[i] != '\n') {
+                if (++i == static_cast<int>(work1.length()) || work1[i] != '\n') {
                     buffer.text += '\n';
                     edits1.addReplace(1, 1);
                     buffer.linemap.push_back(static_cast<int>(buffer.text.length()));
@@ -1131,15 +1131,15 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
                 if (!buffer.verify(static_cast<int>(p), q)) {
                     UChar32 u;
                     int r = q;
-                    U8_NEXT(buffer.text.data(), r, buffer.text.length(), u);
+                    U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                     p = r;
                     continue;
                 }
         
-                if (!options.ignoreMarks && q < buffer.text.length()) {
+                if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
                     UChar32 u;
                     int r = q;
-                    U8_NEXT(buffer.text.data(), r, buffer.text.length(), u);
+                    U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                     if (U_GET_GC_MASK(u) & U_GC_M_MASK) {
                         p = r;
                         continue;
@@ -1148,10 +1148,10 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
         
                 if (options.wholeWord) {
                     if ( (p != 0 && !safeWord(buffer.text[p - 1]) && !wordBreaker->isBoundary(static_cast<int>(p)))
-                      || (q != buffer.text.length() && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
+                      || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
                         UChar32 u;
                         int r = static_cast<int>(p);
-                        U8_NEXT(buffer.text.data(), r, buffer.text.length(), u);
+                        U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                         p = r;
                         continue;
                     }
@@ -1160,7 +1160,7 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
                         int trailingBaseChars = 0;
                         while (r < static_cast<int>(buffer.text.length()) && trailingBaseChars < 2) {
                             UChar32 u;
-                            U8_NEXT(buffer.text.data(), r, buffer.text.length(), u);
+                            U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                             if (!(U_GET_GC_MASK(u) & U_GC_M_MASK)) ++trailingBaseChars;
                         }
                         if (trailingBaseChars < 2) {
