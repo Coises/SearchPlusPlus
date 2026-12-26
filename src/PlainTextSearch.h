@@ -23,7 +23,6 @@
 
 #include <memory>
 #include "Framework/ScintillaCallEx.h"
-#include "MatchResults.h"
 
 class PlainTextSearch {
 
@@ -41,22 +40,24 @@ public:
     };
 
     PlainTextSearch();
-    PlainTextSearch(Scintilla::ScintillaCall& sciCall, MatchResults* matchResults = 0);
-    PlainTextSearch(std::string_view s, unsigned int codepage, MatchResults* matchResults = 0);
+    PlainTextSearch(Scintilla::ScintillaCall& sciCall);
+    PlainTextSearch(std::string_view s, unsigned int codepage);
     PlainTextSearch(const PlainTextSearch& pts);
     ~PlainTextSearch();
 
-    bool        can_search() const;
-    std::string error() const;
-    bool        find(const std::string& s, const Options& p);
-    void        invalidate(bool buffer = true);
-    intptr_t    length() const;
-    intptr_t    line() const;
-    intptr_t    offset() const;
-    intptr_t    position() const;
-    bool        search(int timeout = 0);
-    bool        search(intptr_t from, intptr_t to, int timeout = 0);
-    bool        setup(Scintilla::ScintillaCall& sciCall, MatchResults* matchResults = 0);
-    bool        setup(std::string_view s, unsigned int codepage, MatchResults* matchResults = 0);
+    bool             can_search() const;
+    std::string      error() const;
+    bool             find(const std::string& s, const Options& p);
+    void             invalidate(bool buffer = true);
+    intptr_t         length() const;
+    intptr_t         line() const;
+    intptr_t         position() const;
+    std::string_view view() const;
+    intptr_t         vlen() const;
+    intptr_t         vpos() const;
+    bool             search(int timeout = 0);
+    bool             search(intptr_t from, intptr_t to, int timeout = 0);
+    bool             setup(Scintilla::ScintillaCall& sciCall);
+    bool             setup(std::string_view s, unsigned int codepage);
 
 };
