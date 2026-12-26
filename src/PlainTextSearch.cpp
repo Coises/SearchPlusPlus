@@ -133,23 +133,44 @@ constexpr std::string_view foldNonDecomposingLatin(UChar32 cp) {
 }
 
 struct Buffer {
-    enum class Boundary { Unknown, Encoding, Normalization, Word, Line, Document };
-    std::string text;
-    icu::Edits edits;
+    std::string text;           // the searchable text in the buffer
+    std::string_view utf;       // view of the source text if contiguous UTF-8, otherwise view of utf8buffer
+    std::string utf8buffer;     // when the source is not contiguous UTF-8, the source translated to UTF-8
+    icu::Edits utfEdits;        // edits table for translation from utf positions to source positions
+    icu::Edits edits;           // edits table for translation from searchable text positions to utf positions
     std::vector<int> linemap;
     intptr_t length    = 0;                  // length of source represented in this buffer
     intptr_t line      = 0;                  // line (counting from zero) in which the buffer starts
-    intptr_t offset    = 0;                  // offset into the line at which this buffer starts (zero except for very long lines)
     intptr_t position  = 0;                  // byte position in the document or file at which this buffer starts
-    Boundary beginning = Boundary::Unknown;  // type of boundary at the beginning of this buffer
-    Boundary ending    = Boundary::Unknown;  // type of boundary at the end of this buffer
+    int doc2utf(int p);                      // convert a document/file position to a utf position
+    int utf2doc(int p);                      // convert a utf position to a document/file position
+    int buf2utf(int p);                      // convert a buffer position to a utf position
+    int utf2buf(int p);                      // convert a utf position to a buffer position
     int buf2doc(int p);                      // convert a buffer position to a document/file position
     int doc2buf(int p);                      // convert a document/file position to a buffer position
     void invalidate();                       // reset this buffer to an empty state / mark it as unusable
     bool verify(int p, int q);               // verify that p and q represent positions that match input character boundaries
 };
 
-int Buffer::buf2doc(int p) {
+int Buffer::doc2utf(int p) {
+    if (!utfEdits.hasChanges()) return p;
+    if (p <= 0) return 0;
+    if (p >= length) return static_cast<int>(text.length());
+    auto it = utfEdits.getCoarseIterator();
+    UErrorCode ec = U_ZERO_ERROR;
+    return it.destinationIndexFromSourceIndex(p, ec);
+}
+
+int Buffer::utf2doc(int p) {
+    if (!utfEdits.hasChanges()) return p;
+    if (p <= 0) return 0;
+    if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(length);
+    auto it = utfEdits.getCoarseIterator();
+    UErrorCode ec = U_ZERO_ERROR;
+    return it.sourceIndexFromDestinationIndex(p, ec);
+}
+
+int Buffer::buf2utf(int p) {
     if (!edits.hasChanges()) return p;
     if (p <= 0) return 0;
     if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(length);
@@ -158,7 +179,7 @@ int Buffer::buf2doc(int p) {
     return it.sourceIndexFromDestinationIndex(p, ec);
 }
 
-int Buffer::doc2buf(int p) {
+int Buffer::utf2buf(int p) {
     if (!edits.hasChanges()) return p;
     if (p <= 0) return 0;
     if (p >= length) return static_cast<int>(text.length());
@@ -167,12 +188,17 @@ int Buffer::doc2buf(int p) {
     return it.destinationIndexFromSourceIndex(p, ec);
 }
 
+int Buffer::buf2doc(int p) { return utf2doc(buf2utf(p)); }
+int Buffer::doc2buf(int p) { return utf2buf(doc2utf(p)); }
+
 void Buffer::invalidate() {
     text.clear();
+    utf = std::string_view();
+    utf8buffer.clear();
+    utfEdits.reset();
     edits.reset();
     linemap.clear();
-    length = line = offset = position = 0;
-    beginning = ending = Boundary::Unknown;
+    length = line = position = 0;
 }
 
 bool Buffer::verify(int p, int q) {
@@ -187,28 +213,28 @@ bool Buffer::verify(int p, int q) {
     return true;
 }
 
-struct MapDBCS {
-    bool lead[256];
-    bool trail[256];
-    void setup(unsigned int codepage) {
-        if (!codepage) {
-            for (int i = 0; i < 256; ++i) {
-                lead[i] = _ismbblead(i);
-                trail[i] = _ismbbtrail(i);
-            }
-        }
-        else {
-            _locale_t loc = _create_locale(LC_CTYPE, ("." + std::to_string(codepage)).data());
-            for (int i = 0; i < 256; ++i) {
-                lead[i] = _ismbblead_l(i, loc);
-                trail[i] = _ismbbtrail_l(i, loc);
-            }
-            _free_locale(loc);
-        }
-    }
-    bool canBeLead(char c) const { return lead[static_cast<unsigned char>(c)]; }
-    bool canBeTrail(char c) const { return trail[static_cast<unsigned char>(c)]; }
-};
+// struct MapDBCS {
+//     bool lead[256];
+//     bool trail[256];
+//     void setup(unsigned int codepage) {
+//         if (!codepage) {
+//             for (int i = 0; i < 256; ++i) {
+//                 lead[i] = _ismbblead(i);
+//                 trail[i] = _ismbbtrail(i);
+//             }
+//         }
+//         else {
+//             _locale_t loc = _create_locale(LC_CTYPE, ("." + std::to_string(codepage)).data());
+//             for (int i = 0; i < 256; ++i) {
+//                 lead[i] = _ismbblead_l(i, loc);
+//                 trail[i] = _ismbbtrail_l(i, loc);
+//             }
+//             _free_locale(loc);
+//         }
+//     }
+//     bool canBeLead(char c) const { return lead[static_cast<unsigned char>(c)]; }
+//     bool canBeTrail(char c) const { return trail[static_cast<unsigned char>(c)]; }
+// };
 
 struct Needle {
     std::string raw;
@@ -229,7 +255,7 @@ struct PlainTextSearch::State {
 
     unsigned int codepage = 0;
     UConverter*  converter = 0;
-    MapDBCS      mapDBCS;
+//    MapDBCS      mapDBCS;
 
     const icu::Normalizer2* norm = 0;
 
@@ -254,8 +280,11 @@ struct PlainTextSearch::State {
     intptr_t matched_offset   = 0;
     intptr_t matched_position = 0;
 
+    std::string error_message;
+    MatchResults* match_results = 0;
+
     State() = default;
-    State(const State& s) : needle(s.needle), mapDBCS(s.mapDBCS), norm(s.norm), options(s.options) {
+    State(const State& s) : needle(s.needle), /* mapDBCS(s.mapDBCS), */ norm(s.norm), options(s.options) {
         if (options.wholeWord) {
             UErrorCode ec = U_ZERO_ERROR;
             wordBreaker = icu::BreakIterator::createWordInstance(icu::Locale::getRoot(), ec);
@@ -289,19 +318,17 @@ struct PlainTextSearch::State {
         return doc(p);
     }
 
-    intptr_t alignCharBoundary(intptr_t p) const;
+//    intptr_t alignCharBoundary(intptr_t p) const;
     bool     fillBuffer();
     bool     getBuffer(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
     bool     getBufferBack(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
-    intptr_t getNextSplit(intptr_t target, intptr_t stop);
-    intptr_t getPrevSplit(intptr_t target, intptr_t stop);
-    bool     isNormBoundary(intptr_t p) const;
-    intptr_t prevChar(intptr_t p) const;
+//    bool     isNormBoundary(intptr_t p) const;
+//    intptr_t prevChar(intptr_t p) const;
     void     reset();
     bool     search(intptr_t from, intptr_t to, uint64_t timeout);
     bool     searchBack(intptr_t from, intptr_t to, uint64_t timeout);
     bool     setCodepageAndConverter(unsigned int cp);
-    void     updateNormBoundary();
+//    void     updateNormBoundary();
 
 };
 
@@ -312,6 +339,7 @@ void PlainTextSearch::State::reset() {
         pt1 = pt2 = 0;
         scip = 0;
         matched_length = matched_line = matched_offset= matched_position = 0;
+        error_message.clear();
 }
 
 
@@ -341,7 +369,7 @@ bool PlainTextSearch::State::setCodepageAndConverter(unsigned int cp) {
         if (cpi.MaxCharSize == 1) encodingType = EncodingType::SBCS;
         else {
             encodingType = EncodingType::DBCS;
-            mapDBCS.setup(codepage);
+//            mapDBCS.setup(codepage);
         }
     }
     }
@@ -356,20 +384,21 @@ bool PlainTextSearch::State::setCodepageAndConverter(unsigned int cp) {
             if (U_FAILURE(ec)) {
                 converter = 0;
                 encodingType = EncodingType::None;
+                error_message = "Setup failed: encoding/codepage not recognized.";
                 return false;
             }
         }
     }
-    updateNormBoundary();
+//    updateNormBoundary();
     return true;
 }
 
 
 PlainTextSearch::PlainTextSearch() {}
 
-PlainTextSearch::PlainTextSearch(Scintilla::ScintillaCall& sciCall) { setup(sciCall); }
+PlainTextSearch::PlainTextSearch(Scintilla::ScintillaCall& sciCall, MatchResults* results) { setup(sciCall, results); }
 
-PlainTextSearch::PlainTextSearch(std::string_view s, unsigned int codepage) { setup(s, codepage); }
+PlainTextSearch::PlainTextSearch(std::string_view s, unsigned int codepage, MatchResults* results) { setup(s, codepage, results); }
 
 PlainTextSearch::PlainTextSearch(const PlainTextSearch& pts) { if (pts.state) state = std::make_unique<State>(*pts.state); }
 
@@ -377,9 +406,21 @@ PlainTextSearch::~PlainTextSearch() {}
 
 bool PlainTextSearch::can_search() const {
     if (!state) return false;
-    if (state->needle.matching.empty()) return false;
+    if (state->needle.matching.empty()) {
+        state->error_message = "Nothing to find.";
+        return false;
+    }
+    if (state->encodingType == State::EncodingType::None) {
+        state->error_message = "Setup failed: encoding/codepage not recognized.";
+        return false;
+    }
     state->ensureValid();
-    return state->end != 0;
+    if (state->end == 0) {
+        state->error_message = "Empty document; nothing to search.";
+        return false;
+    }
+    state->error_message.clear();
+    return true;
 }
 
 void PlainTextSearch::invalidate(bool buffer) {
@@ -395,12 +436,19 @@ void PlainTextSearch::invalidate(bool buffer) {
     }
 }
 
-intptr_t PlainTextSearch::length  () const { return state->matched_length  ; }
-intptr_t PlainTextSearch::line    () const { return state->matched_line    ; }
-intptr_t PlainTextSearch::offset  () const { return state->matched_offset  ; }
-intptr_t PlainTextSearch::position() const { return state->matched_position; }
+std::string PlainTextSearch::error() const {
+    if (state) return state->error_message;
+    return "PlainTextSearch has not been initialized (neither find nor setup has been called).";
+}
+
+intptr_t PlainTextSearch::length  () const { return state ? state->matched_length   : 0; }
+intptr_t PlainTextSearch::line    () const { return state ? state->matched_line     : 0; }
+intptr_t PlainTextSearch::offset  () const { return state ? state->matched_offset   : 0; }
+intptr_t PlainTextSearch::position() const { return state ? state->matched_position : 0; }
 
 bool PlainTextSearch::search(int timeout) {
+    if (!state) return false;
+    state->error_message.clear();
     if (can_search()) {
         uint64_t timeBreak = timeout > 0 ? GetTickCount64() + timeout : 0;
         intptr_t from = state->matched_position + state->matched_length;
@@ -414,7 +462,11 @@ bool PlainTextSearch::search(int timeout) {
 }
 
 bool PlainTextSearch::search(intptr_t from, intptr_t to, int timeout) {
-    if (can_search() && state->scip) {
+    if (!state) return false;
+    state->error_message.clear();
+    if (!state->scip) state->error_message =
+        "PlainTextSearch::search cannot be called with from/to positions except when searching a Scintilla document.";
+    else if (can_search()) {
         uint64_t timeBreak = timeout > 0 ? GetTickCount64() + timeout : 0;
         if (from < to) if (state->getBuffer(from, to)) return state->search(from, to, timeBreak);
         if (from > to) if (state->getBufferBack(from, to)) return state->searchBack(from, to, timeBreak);
@@ -426,18 +478,20 @@ bool PlainTextSearch::search(intptr_t from, intptr_t to, int timeout) {
     return false;
 }
 
-bool PlainTextSearch::setup(Scintilla::ScintillaCall& sciCall) {
+bool PlainTextSearch::setup(Scintilla::ScintillaCall& sciCall, MatchResults* results) {
     if (state) state->reset();
     else state = std::make_unique<State>();
     state->scip = &sciCall;
+    state->match_results = results;
     return state->setCodepageAndConverter(sciCall.CodePage());
 }
 
-bool PlainTextSearch::setup(std::string_view s, unsigned int codepage) {
+bool PlainTextSearch::setup(std::string_view s, unsigned int codepage, MatchResults* results) {
     if (state) state->reset();
     else state = std::make_unique<State>();
     state->pt1 = state->pt2 = s.data();
-    state->end = state->gap = (codepage == 1200 || codepage == 1201 ? s.length() & ~size_t(1) : s.length());
+    state->end = state->gap = (codepage == 1200 || codepage == 1201 ? s.length() & ~size_t{1} : s.length());
+    state->match_results = results;
     return state->setCodepageAndConverter(codepage);
 }
 
@@ -446,8 +500,10 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
 
     if (state) invalidate();
     else state = std::make_unique<State>();
-    if (s.empty()) return false;
-
+    if (s.empty()) {
+        state->error_message = "Nothing to find.";
+        return false;
+    }
     Needle& needle = state->needle;
     needle.raw = s;
     needle.linebreaks = 0;
@@ -464,7 +520,7 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
         state->norm = options.ignoreMarks ? icu::Normalizer2::getNFDInstance(ec) : icu::Normalizer2::getNFCInstance(ec);
     }
 
-    state->updateNormBoundary();
+//    state->updateNormBoundary();
     if (options.wholeWord && !state->wordBreaker) {
         UErrorCode ec = U_ZERO_ERROR;
         state->wordBreaker = icu::BreakIterator::createWordInstance(icu::Locale::getRoot(), ec);
@@ -513,287 +569,166 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
     }
 
     needle.matching = std::move(step3);
-    return !needle.matching.empty();
+    if (!needle.matching.empty()) return true;
+    state->error_message = "After normalization and stripping combining marks there is nothing to find.";
+    return false;
 
 }
 
 
-// align an arbitrary byte offset to a valid character encoding boundary (middle of character goes to next valid boundary)
-
-intptr_t PlainTextSearch::State::alignCharBoundary(intptr_t p) const {
-
-    if (p <= 0) return 0;
-    if (p >= end) return end;
-
-    switch (encodingType) {
-
-    case EncodingType::UTF8:
-        for (;;) {
-            if ((doc(p) & 0xC0) != 0x80) return p;
-            if (++p == end) return p;
-        }
-
-    case EncodingType::UTF16:
-        if (p & 1) ++p;
-        if (p + 2 > end) return end;
-        if (U16_IS_TRAIL(val(p)) && U16_IS_LEAD(val(p - 2))) return p + 2;
-        return p;
-
-    case EncodingType::DBCS:
-        // To synchronize, go backward to find a byte that cannot be a lead byte. Following that point are
-        // either valid pairs, or pairs of a lead byte and an invalid trail byte. If the string of bytes
-        // preceding p that could be lead bytes is even in length, p is a valid character position;
-        // if odd, either p points to a trail byte or an error byte (invalid trail byte).
-        if (mapDBCS.canBeTrail(doc(p))) {
-            intptr_t q = p;
-            while (q > buffer.position && mapDBCS.canBeLead(doc(q - 1))) --q;
-            return ((p - q) & 1) ? p + 1 : p;
-        }
-        return p;
-
-    }
-
-    return p;
-
-}
-
-
-// back up one character
-
-intptr_t PlainTextSearch::State::prevChar(intptr_t p) const {
-
-    if (p <= 0) return 0;
-    if (p > end) p = end;
-
-    switch (encodingType) {
-
-    case EncodingType::UTF8:
-        --p;
-        while (p > 0 && (doc(p) & 0xC0) == 0x80) --p;
-        return p;
-
-    case EncodingType::UTF16:
-        if (p & 1) return p & ~intptr_t(1);
-        p -= 2;
-        if (p >= 2 && U16_IS_TRAIL(val(p)) && U16_IS_LEAD(val(p - 2))) p -= 2;
-        return p;
-
-    case EncodingType::DBCS:
-        // If the byte immediately before p cannot be a trail byte, it is a 1-byte character.
-        // Otherwise, count consecutive potential lead bytes before p - 1:
-        // an odd count means (p - 1) is the trail byte of a 2-byte character;
-        // an even count means (p - 1) is a standalone 1-byte character.
-        --p;
-        if (p > 0 && mapDBCS.canBeTrail(doc(p))) {
-            intptr_t q = p;
-            while (q > buffer.position && mapDBCS.canBeLead(doc(q - 1))) --q;
-            if ((p - q) & 1) --p;
-        }
-        return p;
-
-    default: // SBCS
-        return p - 1;
-
-    }
-
-}
-
-
-// determine whether a character in a document or a file is a normalization boundary
-
-bool PlainTextSearch::State::isNormBoundary(intptr_t p) const {
-    if (p <= 0 || p >= end) return true;
-    if (codepage == CP_UTF8) {
-        unsigned char c = doc(p);
-        int n = static_cast<int>(utf8byte::implicit_length(c));
-        if (n < 2 || p + n > end) return true;
-        UChar32 cp = n == 2 ? utf8byte::to32(c, doc(p + 1))
-                   : n == 3 ? utf8byte::to32(c, doc(p + 1), doc(p + 2))
-                            : utf8byte::to32(c, doc(p + 1), doc(p + 2), doc(p + 3));
-        if (U_GET_GC_MASK(cp) & U_GC_M_MASK) return false;
-        return !norm || norm->hasBoundaryBefore(cp);
-    }
-    if (encodingType == EncodingType::UTF16) {
-        UChar32 cp = val(p);
-        if (U16_IS_LEAD(cp) && p + 2 < end) {
-            uint16_t trail = val(p + 2);
-            if (U16_IS_TRAIL(trail)) cp = U16_GET_SUPPLEMENTARY(cp, trail);
-        }
-        if (U_GET_GC_MASK(cp) & U_GC_M_MASK) return false;
-        return !norm || norm->hasBoundaryBefore(cp);
-    }
-    if (encodingType == EncodingType::SBCS) {
-        if (allNormBoundary) return true;
-        unsigned char b = doc(p);
-        return (maskNormBoundary[b >> 6] >> (b & 63)) & 1ULL;
-    }
-    if (codepage == 932 && options.compatibility) {
-        unsigned char b = doc(p);
-        if (b == 0xDE || b == 0xDF) {
-            intptr_t q = p;
-            while (q > 0 && mapDBCS.canBeLead(doc(q - 1))) --q;
-            if (((p - q) & 1) == 0) return false; // standalone halfwidth kana voiced/semi-voiced mark
-        }
-    }
-    return true;
-}
-
-void PlainTextSearch::State::updateNormBoundary() {
-    std::fill(std::begin(maskNormBoundary), std::end(maskNormBoundary), ~0ULL);
-    allNormBoundary = true;
-    if (!converter || !norm || encodingType != EncodingType::SBCS) return;
-    for (int b = 0x80; b < 0x100; ++b) { 
-        char src = static_cast<char>(b);
-        const char* srcPtr = &src;
-        UChar dst[8];
-        UChar* dstPtr = dst;
-        UErrorCode ec = U_ZERO_ERROR;
-        ucnv_reset(converter);
-        ucnv_toUnicode(converter, &dstPtr, dst + 8, &srcPtr, srcPtr + 1, nullptr, TRUE, &ec);
-        if (U_FAILURE(ec) || dstPtr == dst) continue;
-        UChar32 cp;
-        int32_t i = 0;
-        int32_t len = static_cast<int32_t>(dstPtr - dst);
-        U16_NEXT(dst, i, len, cp);
-        if ((U_GET_GC_MASK(cp) & U_GC_M_MASK) || (!norm->hasBoundaryBefore(cp))) {
-            maskNormBoundary[b >> 6] &= ~(1ULL << (b & 63));
-            allNormBoundary = false;
-        }
-    }
-    ucnv_reset(converter);
-}
+// // align an arbitrary byte offset to a valid character encoding boundary (middle of character goes to next valid boundary)
+// 
+// intptr_t PlainTextSearch::State::alignCharBoundary(intptr_t p) const {
+// 
+//     if (p <= 0) return 0;
+//     if (p >= end) return end;
+// 
+//     switch (encodingType) {
+// 
+//     case EncodingType::UTF8:
+//         for (;;) {
+//             if ((doc(p) & 0xC0) != 0x80) return p;
+//             if (++p == end) return p;
+//         }
+// 
+//     case EncodingType::UTF16:
+//         if (p & 1) ++p;
+//         if (p + 2 > end) return end;
+//         if (U16_IS_TRAIL(val(p)) && U16_IS_LEAD(val(p - 2))) return p + 2;
+//         return p;
+// 
+//     case EncodingType::DBCS:
+//         // To synchronize, go backward to find a byte that cannot be a lead byte. Following that point are
+//         // either valid pairs, or pairs of a lead byte and an invalid trail byte. If the string of bytes
+//         // preceding p that could be lead bytes is even in length, p is a valid character position;
+//         // if odd, either p points to a trail byte or an error byte (invalid trail byte).
+//         if (mapDBCS.canBeTrail(doc(p))) {
+//             intptr_t q = p;
+//             while (q > buffer.position && mapDBCS.canBeLead(doc(q - 1))) --q;
+//             return ((p - q) & 1) ? p + 1 : p;
+//         }
+//         return p;
+// 
+//     }
+// 
+//     return p;
+// 
+// }
+// 
+// 
+// // back up one character
+// 
+// intptr_t PlainTextSearch::State::prevChar(intptr_t p) const {
+// 
+//     if (p <= 0) return 0;
+//     if (p > end) p = end;
+// 
+//     switch (encodingType) {
+// 
+//     case EncodingType::UTF8:
+//         --p;
+//         while (p > 0 && (doc(p) & 0xC0) == 0x80) --p;
+//         return p;
+// 
+//     case EncodingType::UTF16:
+//         if (p & 1) return p & ~intptr_t(1);
+//         p -= 2;
+//         if (p >= 2 && U16_IS_TRAIL(val(p)) && U16_IS_LEAD(val(p - 2))) p -= 2;
+//         return p;
+// 
+//     case EncodingType::DBCS:
+//         // If the byte immediately before p cannot be a trail byte, it is a 1-byte character.
+//         // Otherwise, count consecutive potential lead bytes before p - 1:
+//         // an odd count means (p - 1) is the trail byte of a 2-byte character;
+//         // an even count means (p - 1) is a standalone 1-byte character.
+//         --p;
+//         if (p > 0 && mapDBCS.canBeTrail(doc(p))) {
+//             intptr_t q = p;
+//             while (q > buffer.position && mapDBCS.canBeLead(doc(q - 1))) --q;
+//             if ((p - q) & 1) --p;
+//         }
+//         return p;
+// 
+//     default: // SBCS
+//         return p - 1;
+// 
+//     }
+// 
+// }
 
 
-// Finds a word-safe or normalization-safe split point in the document or file
-// that will correspond to the end of the buffer under construction.
-// This should be called only after an attempt to find a suitable line break split has failed.
-// If no normalization-safe boundary can be found within 1 MiB of target, returns -1.
-// If a boundary is found, sets buffer.ending as appropriate.
-
-intptr_t PlainTextSearch::State::getNextSplit(intptr_t target, intptr_t stop) {
-
-    if (stop <= 0 || stop >= end) /* Line ending search should have covered this, but just in case, check it again. */ {
-        buffer.ending = Buffer::Boundary::Document;
-        return end;  
-    }
-
-    target = alignCharBoundary(target);
-    if (target >= end) {
-        buffer.ending = Buffer::Boundary::Document;
-        return end;  
-    }
-
-    if (encodingType == EncodingType::UTF16) {
-        if (target > 1 && target + 2 <= end && val(target) == L'\n' && val(target - 2) == L'\r') {
-            buffer.ending = Buffer::Boundary::Line;
-            return target + 2;
-        }
-        for (intptr_t p = target; p <= stop - 2; p += 2) {
-            uint16_t u = val(p);
-            if (u < 0x80 && safeWord(static_cast<unsigned char>(u))) {
-                buffer.ending = Buffer::Boundary::Word;
-                return p;
-            }
-        }
-    }
-    else {
-        if (target > 0 && doc(target) == '\n' && doc(target - 1) == '\r') {
-            buffer.ending = Buffer::Boundary::Line;
-            return target + 1;
-        }
-        if (encodingType == EncodingType::DBCS) {
-            for (intptr_t p = target; p < stop; ++p) {
-                unsigned char c = doc(p);
-                if (c < 0x40 && safeWord(c)) {
-                    buffer.ending = Buffer::Boundary::Word;
-                    return p;
-                }
-            }
-        }
-        else {
-            for (intptr_t p = target; p < stop; ++p) if (safeWord(doc(p))) {
-                buffer.ending = Buffer::Boundary::Word;
-                return p;
-            }
-        }
-    }
-
-    const intptr_t hardStop = std::min<intptr_t>(end, target + 0x100000);
-    for (intptr_t p = target; p < hardStop; p = alignCharBoundary(p + 1)) if (isNormBoundary(p)) {
-        buffer.ending = Buffer::Boundary::Normalization;
-        return p;
-    }
-
-    if (hardStop == end) {
-        buffer.ending = Buffer::Boundary::Document;
-        return end;
-    }
-    return -1;
-
-}
-
-// getPrevSplit is similar to getNextSplit. It must not be called if UTF-16 encoding is possible.
-
-intptr_t PlainTextSearch::State::getPrevSplit(intptr_t target, intptr_t stop) {
-
-    if (stop <= 0 || stop >= end || target <= 0) /* Line ending search should have covered this, but just in case, check it again. */ {
-        buffer.beginning = Buffer::Boundary::Document;
-        return 0;  
-    }
-
-    target = prevChar(target + 1);
-    if (target <= 0) {
-        buffer.beginning = Buffer::Boundary::Document;
-        return 0;  
-    }
-
-    if (target > 0 && doc(target) == '\n' && doc(target - 1) == '\r') {
-        buffer.beginning = Buffer::Boundary::Word;  // Boundary::Line is only used when the break is after a line ending
-        return target - 1;
-    }
-
-    if (encodingType == EncodingType::DBCS) {
-        for (intptr_t p = target; p > stop; --p) {
-            unsigned char c = doc(p);
-            if (c < 0x40 && safeWord(c)) {
-                buffer.beginning = Buffer::Boundary::Word;
-                return p;
-            }
-        }
-    }
-    else {
-        for (intptr_t p = target; p > stop; --p) if (safeWord(doc(p))) {
-            buffer.beginning = Buffer::Boundary::Word;
-            return p;
-        }
-    }
-
-    const intptr_t hardStop = std::max<intptr_t>(0, target - 0x100000);
-    for (intptr_t p = target; p > hardStop; p = prevChar(p)) if (isNormBoundary(p)) {
-        buffer.beginning = Buffer::Boundary::Normalization;
-        return p;
-    }
-
-    if (hardStop == 0) {
-        buffer.beginning = Buffer::Boundary::Document;
-        return 0;
-    }
-    return -1;
-
-}
-
+// // determine whether a character in a document or a file is a normalization boundary
+// 
+// bool PlainTextSearch::State::isNormBoundary(intptr_t p) const {
+//     if (p <= 0 || p >= end) return true;
+//     if (codepage == CP_UTF8) {
+//         unsigned char c = doc(p);
+//         int n = static_cast<int>(utf8byte::implicit_length(c));
+//         if (n < 2 || p + n > end) return true;
+//         UChar32 cp = n == 2 ? utf8byte::to32(c, doc(p + 1))
+//                    : n == 3 ? utf8byte::to32(c, doc(p + 1), doc(p + 2))
+//                             : utf8byte::to32(c, doc(p + 1), doc(p + 2), doc(p + 3));
+//         if (U_GET_GC_MASK(cp) & U_GC_M_MASK) return false;
+//         return !norm || norm->hasBoundaryBefore(cp);
+//     }
+//     if (encodingType == EncodingType::UTF16) {
+//         UChar32 cp = val(p);
+//         if (U16_IS_LEAD(cp) && p + 2 < end) {
+//             uint16_t trail = val(p + 2);
+//             if (U16_IS_TRAIL(trail)) cp = U16_GET_SUPPLEMENTARY(cp, trail);
+//         }
+//         if (U_GET_GC_MASK(cp) & U_GC_M_MASK) return false;
+//         return !norm || norm->hasBoundaryBefore(cp);
+//     }
+//     if (encodingType == EncodingType::SBCS) {
+//         if (allNormBoundary) return true;
+//         unsigned char b = doc(p);
+//         return (maskNormBoundary[b >> 6] >> (b & 63)) & 1ULL;
+//     }
+//     if (codepage == 932 && options.compatibility) {
+//         unsigned char b = doc(p);
+//         if (b == 0xDE || b == 0xDF) {
+//             intptr_t q = p;
+//             while (q > 0 && mapDBCS.canBeLead(doc(q - 1))) --q;
+//             if (((p - q) & 1) == 0) return false; // standalone halfwidth kana voiced/semi-voiced mark
+//         }
+//     }
+//     return true;
+// }
+// 
+// void PlainTextSearch::State::updateNormBoundary() {
+//     std::fill(std::begin(maskNormBoundary), std::end(maskNormBoundary), ~0ULL);
+//     allNormBoundary = true;
+//     if (!converter || !norm || encodingType != EncodingType::SBCS) return;
+//     for (int b = 0x80; b < 0x100; ++b) { 
+//         char src = static_cast<char>(b);
+//         const char* srcPtr = &src;
+//         UChar dst[8];
+//         UChar* dstPtr = dst;
+//         UErrorCode ec = U_ZERO_ERROR;
+//         ucnv_reset(converter);
+//         ucnv_toUnicode(converter, &dstPtr, dst + 8, &srcPtr, srcPtr + 1, nullptr, TRUE, &ec);
+//         if (U_FAILURE(ec) || dstPtr == dst) continue;
+//         UChar32 cp;
+//         int32_t i = 0;
+//         int32_t len = static_cast<int32_t>(dstPtr - dst);
+//         U16_NEXT(dst, i, len, cp);
+//         if ((U_GET_GC_MASK(cp) & U_GC_M_MASK) || (!norm->hasBoundaryBefore(cp))) {
+//             maskNormBoundary[b >> 6] &= ~(1ULL << (b & 63));
+//             allNormBoundary = false;
+//         }
+//     }
+//     ucnv_reset(converter);
+// }
 
 
 // getBuffer makes a buffer available for searching by taking a range of characters
 // from the source document or file, converting it to UTF-8 and normalizing it as
-// required by the search options.
+// required by the search options. Buffers always begin and end at line boundaries.
 // 
 // from: the first position in the document or file to be searched
 // 
 // to: one past the last position in the document or file expected to be useful
-// 
-// continuation: true if there is no need to validate the "from" position
-// as a suitable place to start a buffer
 // 
 // highThreshold (default 64 KiB): approximate maximum buffer size
 // 
@@ -824,39 +759,21 @@ intptr_t PlainTextSearch::State::getPrevSplit(intptr_t target, intptr_t stop) {
 // 
 // * the source is a file (not a Scintilla document) and getBuffer is called with "from"
 //   non-zero and not within or at the end of the existing buffer. 
-// 
-// When getBuffer fetches a new buffer and options.wholeWord is true, getBuffer assures
-// that there are sufficient characters in the buffer before the "from" position to avoid
-// a false positive word boundary check at or after the "from" position.
-// 
-// getBuffer breaks after a line break if possible, but if the length of a line exceeds
-// highThreshold then getBuffer will seek a safe split point within the long line. A buffer
-// that does not begin at a line break can be recognized by buffer.offset not being zero;
-// the type of ending is stored in buffer.ending.
 
 
 bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThreshold, int slop) {
 
+    error_message = "PlainTextSearch encountered an unexpected error: early validation in getBuffer failed.";
     if (from < 0 || to <= from) return false;
     if (!scip && from != 0 && (from < buffer.position || from > buffer.position + buffer.length)) return false;
     ensureValid();
     if (from >= end) return false;
-
-    // Find origin (first position in new buffer) to be sure it is on a normalization boundary.
-    // If options.whole word is true, be sure either it is a word boundary or it falls enough
-    // characters before the from position to avoid a false positive for a word boundary.
-
-    intptr_t origin = from;
-    if (from > 0 && !(from == buffer.position + buffer.length && (!options.wholeWord || buffer.ending >= Buffer::Boundary::Word))) {
-        intptr_t backstop = (!scip && from >= buffer.position && from <= buffer.position + buffer.length) ? buffer.position : 0;
-        if (options.wholeWord) origin = prevChar(prevChar(from));
-        while (origin > backstop && !isNormBoundary(origin)) origin = prevChar(origin);
-    }
+    error_message.clear();
 
     // Determine whether the existing buffer satisfies the request; no buffer can satisfy
     // the request; or a new buffer is to be fetched.
 
-    if (origin >= buffer.position && from < buffer.position + buffer.length) {
+    if (from >= buffer.position && from < buffer.position + buffer.length) {
         bool containsTo = to <= buffer.position + buffer.length;
         intptr_t matchable = containsTo ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : buffer.text.length();
         matchable -= buffer.doc2buf(static_cast<int>(from - buffer.position));
@@ -864,76 +781,66 @@ bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThres
         if (containsTo || buffer.position + buffer.length == end) return false;
     }
 
-    // Find the new values that will be assigned to buffer.line and buffer.offset
+    // Find the new values that will be assigned to buffer.position, buffer.line and buffer.offset
     // before modifying the existing buffer.
 
+    intptr_t origin = 0;
     intptr_t newLine = 0;
-    intptr_t newOffset = 0;
-    buffer.beginning = origin == 0                               ? Buffer::Boundary::Document
-                     : origin == buffer.position + buffer.length ? buffer.beginning = buffer.ending
-                                                                 : Buffer::Boundary::Unknown;
-    if (origin > 0) {
+
+    if (from > 0) {
         if (scip) {
-            newLine = scip->LineFromPosition(origin);
-            newOffset = origin - scip->PositionFromLine(buffer.line);
+            newLine = scip->LineFromPosition(from);
+            origin = scip->PositionFromLine(newLine);
             ensureValid(true);
         }
         else {
-            if (origin == buffer.position + buffer.length) /* next buffer */ {
-                if (buffer.linemap.size() > 1) {
-                    newLine = buffer.line + buffer.linemap.size() - 1;
-                    newOffset = buffer.ending >= Buffer::Boundary::Line ? 0 : buffer.length - buffer.buf2doc(buffer.linemap.back());
-                }
-                else {
-                    newLine = buffer.line;
-                    newOffset = buffer.offset + buffer.length;
-                }
+            if (from == buffer.position + buffer.length) /* next buffer */ {
+                newLine = buffer.line + buffer.linemap.size() - 1;
+                origin = from;
             }
             else /* overlapping buffer */ {
-                auto it = std::ranges::upper_bound(buffer.linemap, buffer.doc2buf(static_cast<int>(origin - buffer.position))) - 1;
+                auto it = std::ranges::upper_bound(buffer.linemap, buffer.doc2buf(static_cast<int>(from - buffer.position))) - 1;
                 ptrdiff_t skip = std::distance(buffer.linemap.begin(), it);
                 if (skip) {
                     newLine = buffer.line + skip;
-                    newOffset = origin - buffer.position - buffer.buf2doc(*it);
+                    origin = buffer.position + buffer.buf2doc(*it);
                 }
                 else {
                     newLine = buffer.line;
-                    newOffset = buffer.offset + origin - buffer.position;
+                    origin = buffer.position;
                 }
             }
         }
     }
 
+    // Choose the buffer length. This is in a loop because while it is unlikely, it is possible
+    // for the first attempt to yield fewer characters than needle.matching.length().
+
     for (intptr_t targetBufferEnd = from + 16 + (encodingType == EncodingType::UTF16 ? 3 : 2) * needle.matching.length()
         ;;targetBufferEnd += std::max<intptr_t>(buffer.length, highThreshold)) {
 
-        // Choose the buffer length. This is in a loop because while it is unlikely, it is possible
-        // for the first attempt to yield fewer characters than needle.matching.length().
-
         intptr_t target = std::min(to, std::max(targetBufferEnd, from + highThreshold));
         buffer.line = newLine;
-        buffer.offset = newOffset;
         buffer.position = origin;
-        if (target + slop >= end) {
-            buffer.length = end - origin;
-            buffer.ending = Buffer::Boundary::Document;
-        }
+        if (target + slop >= end) buffer.length = end - origin;
         else {
-            intptr_t stop = std::max(origin + highThreshold, target + slop);
+            // intptr_t stop = std::max(origin + highThreshold, target + slop); FIX: Check this and try shrinking if passed?
             intptr_t p;
             if (scip) {
                 p = scip->PositionFromLine(scip->LineFromPosition(target) + 1);
                 ensureValid(true);
-                if (p > stop) p = -1;
             }
-            else p = nextNewLine(std::string_view(pt1, end), codepage, target, stop);
-            if (p > origin) buffer.ending = Buffer::Boundary::Line;
-            else {
-                p = getNextSplit(target, stop);  // NB: getNextSplit sets buffer.ending
-                if (p < 0) /* something went very wrong; we can't continue */ {
-                    buffer.invalidate();
-                    return false;
-                }
+            else p = nextNewLine(std::string_view(pt1, end), codepage, target);
+            if (p - origin > 0x40000000) {
+                buffer.invalidate();
+                error_message = "A line in this file is over one gigabyte in length. PlainTextSearch cannot process it.";
+                // FIX: This error message is not strictly true; if the span from "from" to target
+                // straddles line breaks, both ends go outward and this triggers if all those lines
+                // together are greater than 1 GiB. The existing code never shrinks the from-target
+                // span, even if that causes failure when failure is not necessary.
+                // Fixing this will probably be contingent on treating multi-line search needles
+                // as a vector of strings rather than a single string.
+                return false;
             }
             buffer.length = p - origin;
         }
@@ -980,78 +887,58 @@ bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThres
 
 bool PlainTextSearch::State::getBufferBack(intptr_t from, intptr_t to, int highThreshold, int slop) {
 
+    error_message = "PlainTextSearch encountered an unexpected error: early validation in getBufferBack failed.";
+    if (!scip || from <= 0 || from <= to) return false;
     ensureValid();
-    if (from <= 0 || from > end || to >= from || !scip) return false;
-
-    // Find origin (last position in new buffer) to be sure it is on a normalization boundary.
-    // If options.whole word is true, be sure either it is a word boundary or it falls enough
-    // characters after the from position to avoid a false positive for a word boundary.
-    // 
-    // FIX: The following process for finding a "safe" origin seems inefficient and maybe inaccurate.
-    // How to handle the situation where there is a long span without a safe word break?
-    // When searching forward, we take two characters before from as enough to avoid a false positive
-    // word break, but does a similar formula work for characters after, when searching backward?
-    // We have to be careful that anything that uses doc() isn't guaranteed (at least, according to
-    // documentation) to work after any Scintilla command without an intervening ensureValid(true).
-
-    intptr_t origin = scip->PositionAfter(from - 1);
-    if (options.wholeWord) {
-        while (origin < end && !safeWord(scip->CharacterAt(origin))) origin = scip->PositionAfter(origin);
-        ensureValid(true);
-    }
-    else {
-        ensureValid(true);
-        while (origin < end && !isNormBoundary(origin)) {
-            origin = scip->PositionAfter(origin);
-            ensureValid(true);
-        }
-    }
+    if (from > end) return false;
+    error_message.clear();
+    if (to < 0) to = 0;
 
     // Determine whether the existing buffer satisfies the request; no buffer can satisfy
     // the request; or a new buffer is to be fetched.
 
-    if (origin <= buffer.position + buffer.length && from > buffer.position) {
+    if (from > buffer.position && from <= buffer.position + buffer.length) {
         bool containsTo = to >= buffer.position;
         intptr_t matchable = buffer.doc2buf(static_cast<int>(from - buffer.position));
-        if (containsTo) matchable -= buffer.doc2buf(static_cast<int>(to - buffer.position));
+        matchable -= containsTo ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : 0;
         if (matchable >= static_cast<intptr_t>(needle.matching.length())) return true;
-        if (containsTo || !buffer.position) return false;
+        if (containsTo || buffer.position == 0) return false;
     }
 
-    buffer.ending = origin == end             ? Buffer::Boundary::Document
-                  : origin == buffer.position ? buffer.ending = buffer.beginning
-                                              : Buffer::Boundary::Unknown;
+    // Find the source position that will correspond to the end of the new buffer.
 
-    for (intptr_t targetBufferStart = from - 16 - 2 * needle.matching.length()
-        ;;targetBufferStart -= std::max<intptr_t>(buffer.length, highThreshold)) {
+    intptr_t origin = scip->PositionFromLine(scip->LineFromPosition(from) + 1);
 
-        // Choose the buffer length. This is in a loop because while it is unlikely, it is possible
-        // for the first attempt to yield fewer characters than needle.matching.length().
+    // Choose the buffer length. This is in a loop because while it is unlikely, it is possible
+    // for the first attempt to yield fewer characters than needle.matching.length().
 
-        intptr_t target = std::max(to, std::min(targetBufferStart, from - highThreshold));
-        if (target - slop <= 0) {
-            buffer.beginning = Buffer::Boundary::Document;
+    for (intptr_t targetBufferBegin = from - 16 - (encodingType == EncodingType::UTF16 ? 3 : 2) * needle.matching.length()
+        ;;targetBufferBegin -= std::max<intptr_t>(buffer.length, highThreshold)) {
+
+        intptr_t target = std::max(to, std::min(targetBufferBegin, from - highThreshold));
+        if (target <= slop) {
             buffer.length = origin;
-            buffer.line = buffer.offset = buffer.position = 0;
+            buffer.line = buffer.position = 0;
         }
         else {
-            intptr_t stop = std::min(origin - highThreshold, target - slop);
-            intptr_t p = scip->PositionFromLine(scip->LineFromPosition(target));
-            ensureValid(true);
-            if (p >= stop) buffer.beginning = Buffer::Boundary::Line;
-            else {
-                p = getPrevSplit(target, stop);  // NB: getPrevSplit sets buffer.beginning
-                if (p < 0) /* something went very wrong; we can't continue */ {
-                    buffer.invalidate();
-                    return false;
-                }
+            // intptr_t stop = std::max(origin - highThreshold, target - slop);  FIX: Check this and try shrinking if passed?
+            buffer.line = scip->LineFromPosition(target);
+            buffer.position = scip->PositionFromLine(buffer.line);
+            buffer.length = origin - buffer.position;
+            if (buffer.length > 0x40000000) {
+                buffer.invalidate();
+                // FIX: This error message is not strictly true; if the span from target to "from"
+                // straddles line breaks, both ends go outward and this triggers if all those lines
+                // together are greater than 1 GiB. The existing code never shrinks the target-from
+                // span, even if that causes failure when failure is not necessary.
+                // Fixing this will probably be contingent on treating multi-line search needles
+                // as a vector of strings rather than a single string.
+                error_message = "A line in this file is over one gigabyte in length. PlainTextSearch cannot process it.";
+                return false;
             }
-            buffer.length = origin - p;
-            buffer.line = scip->LineFromPosition(p);
-            buffer.offset = p - scip->PositionFromLine(buffer.line);
-            buffer.position = p;
         }
-        
+
+        ensureValid(true);
         if (!fillBuffer()) /* something went very wrong; we can't continue */ {
             buffer.invalidate();
             return false;
@@ -1059,25 +946,25 @@ bool PlainTextSearch::State::getBufferBack(intptr_t from, intptr_t to, int highT
 
         bool containsTo = to >= buffer.position;
         intptr_t matchable = buffer.doc2buf(static_cast<int>(from - buffer.position));
-        if (containsTo) matchable -= buffer.doc2buf(static_cast<int>(to - buffer.position));
+        matchable -= containsTo ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : 0;
         if (matchable >= static_cast<intptr_t>(needle.matching.length())) break;
-        if (containsTo || !buffer.position) {
+        if (containsTo || buffer.position == 0) {
             buffer.invalidate();
             return false;
         }
 
         // buffer.text is required to contain at least as much text preceding
         // the position corresponding to "from" as the length of needle.matching.
-        // Usually either that will be the case or there won't be enough text following
-        // "to" or the beginning of the document or file to match, in which case control
+        // Usually either that will be the case or there won't be enough text before
+        // "to" or the end of the document or file to match, in which case control
         // will not reach this point.
 
         // In the rare case in which control does reach this point, the buffer size
-        // was limited by std::min(targetBufferStart, from - highThreshold) but
+        // was limited by std::min(targetBufferBegin, from - highThreshold) but
         // normalization "collapsed" the source text so far that no match is
-        // possible. In that case we reduce targetBufferStart and try again. Eventually
-        // either enough text will be found, or "to" or the beginning of the document will
-        // become the limiting factor and getBuffer will return false.
+        // possible. In that case we reduce targetBufferBegin and try again. Eventually
+        // either enough text will be found, or "to" or the beginning of the document
+        // will become the limiting factor and getBuffer will return false.
 
     }
 
@@ -1095,30 +982,32 @@ bool PlainTextSearch::State::getBufferBack(intptr_t from, intptr_t to, int highT
 bool PlainTextSearch::State::fillBuffer() {
 
     intptr_t bufferEnd = buffer.position + buffer.length;
-    edits1.reset();
+    buffer.utfEdits.reset();
 
     if (encodingType == EncodingType::UTF8) {
 
-        if (bufferEnd <= gap) work1.assign(pt1 + buffer.position, buffer.length);
-        else if (buffer.position >= gap) work1.assign(pt2 + buffer.position, buffer.length);
+        if (bufferEnd <= gap) buffer.utf = std::string_view(pt1 + buffer.position, buffer.length);
+        else if (buffer.position >= gap) buffer.utf = std::string_view(pt2 + buffer.position, buffer.length);
         else {
-            work1.reserve(buffer.length);
-            work1.assign(pt1 + buffer.position, gap - buffer.position);
-            work1.append(pt2 + gap, bufferEnd - gap);
+            buffer.utf8buffer.reserve(buffer.length);
+            buffer.utf8buffer.assign(pt1 + buffer.position, gap - buffer.position);
+            buffer.utf8buffer.append(pt2 + gap, bufferEnd - gap);
+            buffer.utf = std::string_view(buffer.utf8buffer);
         }
-        edits1.addUnchanged(static_cast<int>(buffer.length));
+        buffer.utfEdits.addUnchanged(static_cast<int>(buffer.length));
 
     }
 
     else if (encodingType == EncodingType::UTF16) {
-        return false;  // FIX: Doesn't make sense to process this as a legacy encoding. Note: this can never be a split buffer.
+        // FIX: Doesn't make sense to process this as a legacy encoding. Note: this can never be a split buffer.
+        error_message = "UTF-16 not yet supported.";
+        return false;
     }
 
     else /* legacy codepage */ {
 
         // TO DO: This is inefficient for the common case when most characters are ASCII. Redesign needed.
 
-        work1.clear();
         work3.resize(buffer.length * 2 + 4);
         offsets1.resize(work3.length());
         int offsetBreakIndex = 0;
@@ -1146,6 +1035,7 @@ bool PlainTextSearch::State::fillBuffer() {
         work3.resize(ptr3 - work3.data());
         int len3 = static_cast<int>(work3.length());
 
+        buffer.utf8buffer.clear();
         int sourceOffset = 0;
         for (int i = 0; i < len3;) {
             int char_src_off = i < offsetBreakIndex || offsets1[i] < 0 ? offsets1[i] : offsets1[i] + offsetBreakValue;
@@ -1156,36 +1046,35 @@ bool PlainTextSearch::State::fillBuffer() {
             int utf8CharLen = 0;
             UBool is_error = FALSE;
             U8_APPEND(utf8Char, utf8CharLen, 4, cp, is_error);
-            work1.append(utf8Char, utf8CharLen);
+            buffer.utf8buffer.append(utf8Char, utf8CharLen);
             while (i < len3 && (i_src_off == -1 || i_src_off == char_src_off)) /* legacy char -> multiple Unicode code points */ {
                 U16_NEXT(work3.data(), i, len3, cp);
                 i_src_off = i < offsetBreakIndex || offsets1[i] < 0 ? offsets1[i] : offsets1[i] + offsetBreakValue;
                 int extra = 0;
                 U8_APPEND(utf8Char, extra, 4, cp, is_error);
-                work1.append(utf8Char, extra);
+                buffer.utf8buffer.append(utf8Char, extra);
                 utf8CharLen += extra;
             }
             int nextOffset = (i < len3) ? i_src_off : static_cast<int>(buffer.length);
             if (nextOffset < sourceOffset) nextOffset = sourceOffset;
             int src_bytes = nextOffset - sourceOffset;
             sourceOffset = nextOffset;
-            if (src_bytes == 1 && utf8CharLen == 1) edits1.addUnchanged(1);
-            else edits1.addReplace(src_bytes, utf8CharLen);
+            if (src_bytes == 1 && utf8CharLen == 1) buffer.utfEdits.addUnchanged(1);
+            else buffer.utfEdits.addReplace(src_bytes, utf8CharLen);
         }
 
-        if (sourceOffset < buffer.length) edits1.addReplace(static_cast<int>(buffer.length) - sourceOffset, 0);
+        if (sourceOffset < buffer.length) buffer.utfEdits.addReplace(static_cast<int>(buffer.length) - sourceOffset, 0);
+        buffer.utf = std::string_view(buffer.utf8buffer);
 
     }
 
     work2.clear();
-    edits2.reset();
+    edits3.reset();
     {
         icu::StringByteSink<std::string> sink(&work2);
         UErrorCode ec = U_ZERO_ERROR;
-        norm->normalizeUTF8(0, icu::StringPiece(work1.data(), static_cast<int32_t>(work1.length())), sink, &edits2, ec);
+        norm->normalizeUTF8(0, icu::StringPiece(buffer.utf.data(), static_cast<int32_t>(buffer.utf.length())), sink, &edits3, ec);
     }
-
-    composeEdits(edits3, edits1, edits2);
 
     work1.clear();
     edits1.reset();
@@ -1247,14 +1136,13 @@ bool PlainTextSearch::State::fillBuffer() {
 
 bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout) {
 
-    if (from >= buffer.position && from < buffer.position + buffer.length && to > buffer.position) {
+    if (from >= buffer.position && from < buffer.position + buffer.length && to > from) {
 
         for (intptr_t docPosition = from;;) {
 
             size_t bufferTo = to - buffer.position < buffer.length
                             ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : buffer.text.length();
             std::string_view text = std::string_view(buffer.text).substr(0, bufferTo);
-            bool docPositionAlreadyAdvanced = false;
         
             for (size_t p = buffer.doc2buf(static_cast<int>(docPosition - buffer.position));
                  (p = text.find(needle.matching, p)) != std::string::npos;) {
@@ -1271,33 +1159,24 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
         
                 if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
                     UChar32 u;
-                    U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
+                    int t = q;
+                    U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
                     if (U_GET_GC_MASK(u) & U_GC_M_MASK) {
+                        U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                         p = r;
                         continue;
                     }
                 }
         
                 if (options.wholeWord) {
+                    // Is safeWord enough faster than isBoundary to be worth checking it first?
+                    // Or does isBoundary do the same fast-path check first anyway?
                     if ( (p != 0 && !safeWord(buffer.text[p - 1]) && !wordBreaker->isBoundary(r))
                       || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
                         UChar32 u;
                         U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
                         p = r;
                         continue;
-                    }
-                    if (buffer.ending < Buffer::Boundary::Word && buffer.position + buffer.length < end) {
-                        int trailingBaseChars = 0;
-                        for (int t = q; t < static_cast<int>(buffer.text.length()) && trailingBaseChars < 2;) {
-                            UChar32 u;
-                            U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
-                            if (!(U_GET_GC_MASK(u) & U_GC_M_MASK)) ++trailingBaseChars;
-                        }
-                        if (trailingBaseChars < 2) {
-                            docPositionAlreadyAdvanced = true;
-                            docPosition = buffer.position + buffer.buf2doc(r);
-                            break;
-                        }
                     }
                 }
 
@@ -1324,12 +1203,8 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
             intptr_t bufferEnd = buffer.position + buffer.length;
             if (bufferEnd >= end || bufferEnd >= to) break;
         
-            if (docPositionAlreadyAdvanced) {
-                if (docPosition <= buffer.position) break;  // Pathological input... let it fail.
-            }
-            else docPosition = !needle.linebreaks && buffer.ending == Buffer::Boundary::Line ? bufferEnd
-                : alignCharBoundary(1 + buffer.position
-                                      + buffer.buf2doc(static_cast<int>(buffer.text.length() - needle.matching.length())));
+            docPosition = !needle.linebreaks ? bufferEnd
+                : buffer.position + buffer.buf2doc(static_cast<int>(buffer.text.length() - needle.matching.length())) + 1;
 
             if (timeout && GetTickCount64() >= timeout) {
                 matched_length   = 0;
@@ -1354,59 +1229,49 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
 }
 
 
-bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t timeout) {  // TODO: Not reversed yet
+bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t timeout) {
 
-    if (from >= buffer.position && from < buffer.position + buffer.length && to > buffer.position) {
+    if (from > buffer.position && from <= buffer.position + buffer.length && to < from) {
 
         for (intptr_t docPosition = from;;) {
 
-            size_t bufferTo = to - buffer.position < buffer.length
-                ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : buffer.text.length();
-            std::string_view text = std::string_view(buffer.text).substr(0, bufferTo);
-            bool docPositionAlreadyAdvanced = false;
+            size_t bufferFrom = buffer.doc2buf(static_cast<int>(docPosition - buffer.position));
+            size_t bufferTo = to - buffer.position > 0
+                            ? buffer.doc2buf(static_cast<int>(to - buffer.position)) : 0;
+            std::string_view text = std::string_view(buffer.text).substr(bufferTo, bufferFrom - bufferTo);
 
-            for (size_t p = buffer.doc2buf(static_cast<int>(docPosition - buffer.position));
-                (p = text.find(needle.matching, p)) != std::string::npos;) {
+            for (size_t p = bufferFrom - bufferTo; (p = text.rfind(needle.matching, p)) != std::string::npos;) {
 
-                int q = static_cast<int>(p + needle.matching.length());
-                int r = static_cast<int>(p);
+                int q = static_cast<int>(p + needle.matching.length() + bufferTo);
+                int r = static_cast<int>(p + bufferTo);
 
                 if (!buffer.verify(r, q)) {
                     UChar32 u;
-                    U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
-                    p = r;
+                    U8_PREV(buffer.text.data(), 0, r, u);
+                    p = r - bufferTo;
                     continue;
                 }
 
                 if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
                     UChar32 u;
-                    U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
+                    int t = q;
+                    U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
                     if (U_GET_GC_MASK(u) & U_GC_M_MASK) {
-                        p = r;
+                        U8_PREV(buffer.text.data(), 0, r, u);
+                        p = r - bufferTo;
                         continue;
                     }
                 }
 
                 if (options.wholeWord) {
+                    // Is safeWord enough faster than isBoundary to be worth checking it first?
+                    // Or does isBoundary do the same fast-path check first anyway?
                     if ( (p != 0 && !safeWord(buffer.text[p - 1]) && !wordBreaker->isBoundary(r))
                         || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
                         UChar32 u;
-                        U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
-                        p = r;
+                        U8_PREV(buffer.text.data(), 0, r, u);
+                        p = r - bufferTo;
                         continue;
-                    }
-                    if (buffer.ending < Buffer::Boundary::Word && buffer.position + buffer.length < end) {
-                        int trailingBaseChars = 0;
-                        for (int t = q; t < static_cast<int>(buffer.text.length()) && trailingBaseChars < 2;) {
-                            UChar32 u;
-                            U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
-                            if (!(U_GET_GC_MASK(u) & U_GC_M_MASK)) ++trailingBaseChars;
-                        }
-                        if (trailingBaseChars < 2) {
-                            docPositionAlreadyAdvanced = true;
-                            docPosition = buffer.position + buffer.buf2doc(r);
-                            break;
-                        }
                     }
                 }
 
@@ -1430,15 +1295,10 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
 
             }
 
-            intptr_t bufferEnd = buffer.position + buffer.length;
-            if (bufferEnd >= end || bufferEnd >= to) break;
+            if (!buffer.position || buffer.position <= to) break;
 
-            if (docPositionAlreadyAdvanced) {
-                if (docPosition <= buffer.position) break;  // Pathological input... let it fail.
-            }
-            else docPosition = !needle.linebreaks && buffer.ending == Buffer::Boundary::Line ? bufferEnd
-                : alignCharBoundary(1 + buffer.position
-                    + buffer.buf2doc(static_cast<int>(buffer.text.length() - needle.matching.length())));
+            docPosition = !needle.linebreaks ? buffer.position
+                : buffer.position + buffer.buf2doc(static_cast<int>(needle.matching.length())) - 1;
 
             if (timeout && GetTickCount64() >= timeout) {
                 matched_length   = 0;
@@ -1448,7 +1308,7 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 return true;
             }
 
-            if (!getBuffer(docPosition, to)) break;
+            if (!getBufferBack(docPosition, to)) break;
 
         }
 

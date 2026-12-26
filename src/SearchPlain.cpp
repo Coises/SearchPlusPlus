@@ -55,7 +55,7 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
     for (size_t range = 0; range < req.ranges.size(); ++range) {
         auto r = req.ranges[backward ? req.ranges.size() - 1 - range : range];
 
-        if (pts.search(std::max(searchFrom, r.cpMin), r.cpMax))
+        if (backward ? pts.search(std::min(searchFrom, r.cpMax), r.cpMin) : pts.search(std::max(searchFrom, r.cpMin), r.cpMax))
             return req.found(pts.position(), pts.position() + pts.length(),
                 !postReplace  ? L"Match found."
               : backward      ? L"Match replaced; previous match found."
