@@ -153,7 +153,7 @@ struct Buffer {
 int Buffer::doc2utf(int p) {
     if (!utfEdits.hasChanges()) return p;
     if (p <= 0) return 0;
-    if (p >= length) return static_cast<int>(text.length());
+    if (p >= length) return static_cast<int>(utf.length());
     auto it = utfEdits.getCoarseIterator();
     UErrorCode ec = U_ZERO_ERROR;
     return it.destinationIndexFromSourceIndex(p, ec);
@@ -162,7 +162,7 @@ int Buffer::doc2utf(int p) {
 int Buffer::utf2doc(int p) {
     if (!utfEdits.hasChanges()) return p;
     if (p <= 0) return 0;
-    if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(length);
+    if (static_cast<size_t>(p) >= utf.length()) return static_cast<int>(length);
     auto it = utfEdits.getCoarseIterator();
     UErrorCode ec = U_ZERO_ERROR;
     return it.sourceIndexFromDestinationIndex(p, ec);
@@ -171,7 +171,7 @@ int Buffer::utf2doc(int p) {
 int Buffer::buf2utf(int p) {
     if (!edits.hasChanges()) return p;
     if (p <= 0) return 0;
-    if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(length);
+    if (static_cast<size_t>(p) >= text.length()) return static_cast<int>(utf.length());
     auto it = edits.getCoarseIterator();
     UErrorCode ec = U_ZERO_ERROR;
     return it.sourceIndexFromDestinationIndex(p, ec);
@@ -180,7 +180,7 @@ int Buffer::buf2utf(int p) {
 int Buffer::utf2buf(int p) {
     if (!edits.hasChanges()) return p;
     if (p <= 0) return 0;
-    if (p >= length) return static_cast<int>(text.length());
+    if (p >= static_cast<int>(utf.length())) return static_cast<int>(text.length());
     auto it = edits.getCoarseIterator();
     UErrorCode ec = U_ZERO_ERROR;
     return it.destinationIndexFromSourceIndex(p, ec);
@@ -491,25 +491,37 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
         return false;
     }
     Needle& needle = state->needle;
+    needle.matching.clear();
     needle.raw = s;
     needle.linebreaks = 0;
     state->options = options;
 
     if (options.compatibility) {
         UErrorCode ec = U_ZERO_ERROR;
-        state->norm = options.ignoreMarks ? icu::Normalizer2::getNFKDInstance(ec) 
-                    : options.ignoreCase  ? icu::Normalizer2::getNFKCCasefoldInstance(ec)
-                                          : icu::Normalizer2::getNFKCInstance(ec);
+        state->norm = (options.ignoreMarks || options.ignoreCase) ? icu::Normalizer2::getNFKDInstance(ec)
+                                                                  : icu::Normalizer2::getNFKCInstance(ec);
+        if (U_FAILURE(ec)) {
+            state->error_message = "PlainTextSearch encountered an unexpected error: could not get a normalizer.";
+            return false;
+        }
     }
     else {
         UErrorCode ec = U_ZERO_ERROR;
-        state->norm = options.ignoreMarks ? icu::Normalizer2::getNFDInstance(ec) : icu::Normalizer2::getNFCInstance(ec);
+        state->norm = (options.ignoreMarks || options.ignoreCase) ? icu::Normalizer2::getNFDInstance(ec)
+                                                                  : icu::Normalizer2::getNFCInstance(ec);
+        if (U_FAILURE(ec)) {
+            state->error_message = "PlainTextSearch encountered an unexpected error: could not get a normalizer.";
+            return false;
+        }
     }
 
-//    state->updateNormBoundary();
     if (options.wholeWord && !state->wordBreaker) {
         UErrorCode ec = U_ZERO_ERROR;
         state->wordBreaker = icu::BreakIterator::createWordInstance(icu::Locale::getRoot(), ec);
+        if (U_FAILURE(ec)) {
+            state->error_message = "PlainTextSearch encountered an unexpected error: could not create a word iterator.";
+            return false;
+        }
     }
 
     std::string step1;
@@ -517,13 +529,21 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
         icu::StringByteSink<std::string> sink(&step1);
         UErrorCode ec = U_ZERO_ERROR;
         state->norm->normalizeUTF8(0, icu::StringPiece(needle.raw.data(), static_cast<int32_t>(needle.raw.length())), sink, 0, ec);
+        if (U_FAILURE(ec)) {
+            state->error_message = "PlainTextSearch encountered an unexpected error: normalization failed.";
+            return false;
+        }
     }
 
     std::string step2;
-    if (options.ignoreCase && (!options.compatibility || options.ignoreMarks)) {
+    if (options.ignoreCase) {
         icu::StringByteSink<std::string> sink(&step2);
         UErrorCode ec = U_ZERO_ERROR;
         icu::CaseMap::utf8Fold(0, icu::StringPiece(step1.data(), static_cast<int32_t>(step1.length())), sink, 0, ec);
+        if (U_FAILURE(ec)) {
+            state->error_message = "PlainTextSearch encountered an unexpected error: case folding failed.";
+            return false;
+        }
     }
     else step2 = std::move(step1);
 
@@ -719,7 +739,12 @@ bool PlainTextSearch::State::getBuffer(intptr_t from, intptr_t to, int highThres
     if (options.wholeWord && wordBreaker) {
         UErrorCode ec = U_ZERO_ERROR;
         wordUText = utext_openUTF8(wordUText, buffer.text.data(), static_cast<int64_t>(buffer.text.length()), &ec);
-        if (U_SUCCESS(ec)) wordBreaker->setText(wordUText, ec);
+        wordBreaker->setText(wordUText, ec);
+        if (U_FAILURE(ec)) {
+            buffer.invalidate();
+            error_message = "PlainTextSearch encountered an unexpected error: setting up a word break iterator failed.";
+            return false;
+        }
     }
 
     return true;
@@ -815,7 +840,12 @@ bool PlainTextSearch::State::getBufferBack(intptr_t from, intptr_t to, int highT
     if (options.wholeWord && wordBreaker) {
         UErrorCode ec = U_ZERO_ERROR;
         wordUText = utext_openUTF8(wordUText, buffer.text.data(), static_cast<int64_t>(buffer.text.length()), &ec);
-        if (U_SUCCESS(ec)) wordBreaker->setText(wordUText, ec);
+        wordBreaker->setText(wordUText, ec);
+        if (U_FAILURE(ec)) {
+            buffer.invalidate();
+            error_message = "PlainTextSearch encountered an unexpected error: setting up a word break iterator failed.";
+            return false;
+        }
     }
 
     return true;
@@ -843,9 +873,61 @@ bool PlainTextSearch::State::fillBuffer() {
     }
 
     else if (encodingType == EncodingType::UTF16) {
-        // FIX: Doesn't make sense to process this as a legacy encoding. Note: this can never be a split buffer.
-        error_message = "UTF-16 not yet supported.";
-        return false;
+        if ((reinterpret_cast<intptr_t>(pt1 + buffer.position) & 1) || (buffer.length & 1)) {
+            error_message = "PlainTextSearch encountered an unexpected error: UTF-16 buffer not aligned.";
+            return false;
+        }
+        buffer.utf8buffer.clear();
+        buffer.utf8buffer.reserve(buffer.length + buffer.length / 2); // typical upper bound
+        const uint8_t* p1 = reinterpret_cast<const unsigned char*>(pt1) + buffer.position + (codepage == 1200 ? 0 : 1);
+        const uint8_t* p2 = reinterpret_cast<const unsigned char*>(pt1) + buffer.position + (codepage == 1200 ? 1 : 0);
+        const uint8_t* pe = reinterpret_cast<const unsigned char*>(pt1) + buffer.position + buffer.length;
+        while (p1 < pe) {
+            if (!*p2 && !(*p1 & 0x80)) {
+                buffer.utf8buffer.push_back(*p1);
+                buffer.utfEdits.addReplace(2, 1);
+                p1 += 2;
+                p2 += 2;
+                continue;
+            }
+            if (*p2 < 8) {
+                uint16_t c = *p1 | (*p2 << 8);
+                buffer.utf8buffer.push_back(static_cast<char>((c >> 6) | 0xC0));
+                buffer.utf8buffer.push_back(static_cast<char>((c & 0x3F) | 0x80));
+                buffer.utfEdits.addReplace(2, 2);
+                p1 += 2;
+                p2 += 2;
+                continue;
+            }
+            if (*p2 < 0xD8 || *p2 >= 0xE0) {
+                uint16_t c = *p1 | (*p2 << 8);
+                buffer.utf8buffer.push_back(static_cast<char>((c >> 12) | 0xE0));
+                buffer.utf8buffer.push_back(static_cast<char>(((c >> 6) & 0x3F) | 0x80));
+                buffer.utf8buffer.push_back(static_cast<char>((c & 0x3F) | 0x80));
+                buffer.utfEdits.addReplace(2, 3);
+                p1 += 2;
+                p2 += 2;
+                continue;
+            }
+            if (*p2 >= 0xD8 && *p2 < 0xDC && p2 + 2 < pe && *(p2 + 2) >= 0xDC && *(p2 + 2) < 0xE0) {
+                uint16_t c1 = *p1 | (*p2 << 8);
+                uint16_t c2 = *(p1 + 2) | (*(p2 + 2) << 8);
+                char32_t u = ((static_cast<char32_t>(c1 & 0x3FF) << 10) | static_cast<char32_t>(c2 & 0x03FF)) + 0x10000;
+                buffer.utf8buffer.push_back(static_cast<char>((u >> 18) | 0xF0));
+                buffer.utf8buffer.push_back(static_cast<char>(((u >> 12) & 0x3F) | 0x80));
+                buffer.utf8buffer.push_back(static_cast<char>(((u >> 6) & 0x3F) | 0x80));
+                buffer.utf8buffer.push_back(static_cast<char>((u & 0x3F) | 0x80));
+                buffer.utfEdits.addReplace(4, 4);
+                p1 += 4;
+                p2 += 4;
+                continue;
+            }
+            buffer.utf8buffer += "\xEF\xBF\xBD";
+            buffer.utfEdits.addReplace(2, 3);
+            p1 += 2;
+            p2 += 2;
+        }
+        buffer.utf = std::string_view(buffer.utf8buffer);
     }
 
     else /* legacy codepage */ {
@@ -1013,9 +1095,7 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
                 }
         
                 if (options.wholeWord) {
-                    // CHECK: Is safeWord enough faster than isBoundary to be worth checking it first?
-                    // Or does isBoundary do the same fast-path check first anyway?
-                    if ( (p != 0 && !safeWord(buffer.text[p - 1]) && !wordBreaker->isBoundary(r))
+                    if ( (r != 0 && !safeWord(buffer.text[r - 1]) && !wordBreaker->isBoundary(r))
                       || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
                         UChar32 u;
                         U8_NEXT(buffer.text.data(), r, static_cast<int>(buffer.text.length()), u);
@@ -1029,8 +1109,8 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
                 int mp = buffer.utf2doc(u1);
                 matched_position = mp + buffer.position;
                 matched_length = buffer.utf2doc(u2) - mp;
-                auto it1 = std::ranges::upper_bound(buffer.linemap, static_cast<int>(p)) - 1;
-                auto it2 = std::ranges::upper_bound(buffer.linemap, static_cast<int>(q));
+                auto it1 = std::ranges::upper_bound(buffer.linemap, r) - 1;
+                auto it2 = std::ranges::upper_bound(buffer.linemap, q);
                 int view1 = buffer.buf2utf(*it1);
                 int view2 = it2 == buffer.linemap.end() ? static_cast<int>(buffer.utf.length()) : buffer.buf2utf(*it2);
                 matched_line = std::distance(buffer.linemap.begin(), it1) + buffer.line;
@@ -1043,6 +1123,13 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
         
             intptr_t bufferEnd = buffer.position + buffer.length;
             if (bufferEnd >= end || bufferEnd >= to) break;
+
+            if (needle.linebreaks) {
+                int t = static_cast<int>(buffer.text.length() - needle.matching.length());
+                U8_FWD_1(buffer.text.data(), t, static_cast<int>(buffer.text.length()));
+                docPosition = buffer.position + buffer.buf2doc(t);
+            }
+            else docPosition = bufferEnd;
         
             docPosition = !needle.linebreaks ? bufferEnd
                 : buffer.position + buffer.buf2doc(static_cast<int>(buffer.text.length() - needle.matching.length())) + 1;
@@ -1082,6 +1169,7 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 int r = static_cast<int>(p + bufferTo);
 
                 if (!buffer.verify(r, q)) {
+                    if (!p) break;
                     UChar32 u;
                     U8_PREV(buffer.text.data(), 0, r, u);
                     p = r - bufferTo;
@@ -1089,6 +1177,7 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 }
 
                 if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
+                    if (!p) break;
                     UChar32 u;
                     int t = q;
                     U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
@@ -1100,9 +1189,8 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 }
 
                 if (options.wholeWord) {
-                    // CHECK: Is safeWord enough faster than isBoundary to be worth checking it first?
-                    // Or does isBoundary do the same fast-path check first anyway?
-                    if ( (p != 0 && !safeWord(buffer.text[p - 1]) && !wordBreaker->isBoundary(r))
+                    if (!p) break;
+                    if ( (r != 0 && !safeWord(buffer.text[r - 1]) && !wordBreaker->isBoundary(r))
                         || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
                         UChar32 u;
                         U8_PREV(buffer.text.data(), 0, r, u);
@@ -1116,8 +1204,8 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 int mp = buffer.utf2doc(u1);
                 matched_position = mp + buffer.position;
                 matched_length = buffer.utf2doc(u2) - mp;
-                auto it1 = std::ranges::upper_bound(buffer.linemap, static_cast<int>(p)) - 1;
-                auto it2 = std::ranges::upper_bound(buffer.linemap, static_cast<int>(q));
+                auto it1 = std::ranges::upper_bound(buffer.linemap, r) - 1;
+                auto it2 = std::ranges::upper_bound(buffer.linemap, q);
                 int view1 = buffer.buf2utf(*it1);
                 int view2 = it2 == buffer.linemap.end() ? static_cast<int>(buffer.utf.length()) : buffer.buf2utf(*it2);
                 matched_line = std::distance(buffer.linemap.begin(), it1) + buffer.line;
@@ -1132,6 +1220,15 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
 
             docPosition = !needle.linebreaks ? buffer.position
                 : buffer.position + buffer.buf2doc(static_cast<int>(needle.matching.length())) - 1;
+
+            if (needle.linebreaks) {
+                int t = static_cast<int>(needle.matching.length());
+                U8_BACK_1(reinterpret_cast<uint8_t*>(buffer.text.data()), 0, t);
+                docPosition = buffer.position + buffer.buf2doc(t);
+            }
+            else docPosition = buffer.position;
+
+
 
             if (timeout && GetTickCount64() >= timeout) {
                 resetMatch();
