@@ -45,10 +45,12 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
                  : (inSelection ? req.ranges.front().cpMin : wrap ? 0              : std::max(sci.Anchor(), sci.CurrentPos()));
 
     PlainTextSearch::Options ptsopt;
-    ptsopt.compatibility = data.compatMatch;
-    ptsopt.ignoreCase    = !data.matchCase;
-    ptsopt.ignoreMarks   = data.ignoreMarks;
-    ptsopt.wholeWord     = data.wholeWord;
+    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::ASCII
+                                                                : PlainTextSearch::Options::Normalization::Compatible)
+                                            : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
+                                                                : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.ignoreCase = !data.matchCase;
+    ptsopt.wholeWord  = data.wholeWord;
     PlainTextSearch pts(sci);
     pts.find(req.find, ptsopt);
 
@@ -191,10 +193,12 @@ bool progressiveSearch(ProgressInfo& pi) {
 SearchResult multipleSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
     PlainTextSearch::Options ptsopt;
-    ptsopt.compatibility = data.compatMatch;
-    ptsopt.ignoreCase    = !data.matchCase;
-    ptsopt.ignoreMarks   = data.ignoreMarks;
-    ptsopt.wholeWord     = data.wholeWord;
+    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks
+                                                                : PlainTextSearch::Options::Normalization::Compatible)
+                                            : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
+                                                                : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.ignoreCase = !data.matchCase;
+    ptsopt.wholeWord  = data.wholeWord;
     ProgressInfoPlain pip(req);
     plugin.getScintillaPointers(req.sciText);
     pip.pts.setup(sci);
@@ -220,10 +224,12 @@ void openDocumentsPrepare(ProgressInfo& pi) {
 SearchResult openDocumentsSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
     PlainTextSearch::Options ptsopt;
-    ptsopt.compatibility = data.compatMatch;
-    ptsopt.ignoreCase    = !data.matchCase;
-    ptsopt.ignoreMarks   = data.ignoreMarks;
-    ptsopt.wholeWord     = data.wholeWord;
+    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks
+        : PlainTextSearch::Options::Normalization::Compatible)
+        : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
+            : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.ignoreCase = !data.matchCase;
+    ptsopt.wholeWord  = data.wholeWord;
     ProgressInfoPlain pip(req);
     if (!pip.pts.find(req.find, ptsopt)) return SearchResult(L"Cannot search with the specified string and options.");
     pip.openDocuments(progressiveSearch, openDocumentsPrepare);

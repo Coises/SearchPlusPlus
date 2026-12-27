@@ -100,34 +100,103 @@ intptr_t nextNewLine(std::string_view s, unsigned int codepage, intptr_t p, intp
     return lim == len ? len : -1;
 }
 
-constexpr std::string_view foldNonDecomposingLatin(UChar32 cp) {
+constexpr std::string_view foldASCII(UChar32 cp) noexcept {
     switch (cp) {
-    case 0x00C6: return "AE"; // Æ
-    case 0x00D0: return "D";  // Ð
-    case 0x00D8: return "O";  // Ø
-    case 0x00DE: return "TH"; // Þ
-    case 0x0110: return "D";  // Đ
-    case 0x0126: return "H";  // Ħ
-    case 0x0132: return "IJ"; // Ĳ
-    case 0x0141: return "L";  // Ł
-    case 0x0152: return "OE"; // Œ
-    case 0x0166: return "T";  // Ŧ
-    case 0x1E9E: return "SS"; // ẞ
-    case 0x00DF: return "ss"; // ß
-    case 0x00E6: return "ae"; // æ
-    case 0x00F0: return "d";  // ð
-    case 0x00F8: return "o";  // ø
-    case 0x00FE: return "th"; // þ
-    case 0x0111: return "d";  // đ
-    case 0x0127: return "h";  // ħ
-    case 0x0131: return "i";  // ı
-    case 0x0133: return "ij"; // ĳ
-    case 0x0138: return "k";  // ĸ
-    case 0x0142: return "l";  // ł
-    case 0x0153: return "oe"; // œ
-    case 0x0167: return "t";  // ŧ
-    default:     return "";
+    case 0x00A6: return "|" ;  // ¦
+    case 0x00AB: return "\"";  // «
+    case 0x00AD: return ""  ;  // SOFT HYPHEN
+    case 0x00B7: return "." ;  // ·
+    case 0x00BB: return "\"";  // »
+    case 0x00C6: return "AE";  // Æ
+    case 0x00D0: return "D" ;  // Ð
+    case 0x00D7: return "x" ;  // ×
+    case 0x00D8: return "O" ;  // Ø
+    case 0x00DE: return "TH";  // Þ
+    case 0x00DF: return "ss";  // ß
+    case 0x00E6: return "ae";  // æ
+    case 0x00F0: return "d" ;  // ð
+    case 0x00F8: return "o" ;  // ø
+    case 0x00FE: return "th";  // þ
+    case 0x0110: return "D" ;  // Đ
+    case 0x0111: return "d" ;  // đ
+    case 0x0126: return "H" ;  // Ħ
+    case 0x0127: return "h" ;  // ħ
+    case 0x0131: return "i" ;  // ı
+    case 0x0132: return "IJ";  // Ĳ
+    case 0x0133: return "ij";  // ĳ
+    case 0x0138: return "k" ;  // ĸ
+    case 0x0141: return "L" ;  // Ł
+    case 0x0142: return "l" ;  // ł
+    case 0x014A: return "NG";  // Ŋ
+    case 0x014B: return "ng";  // ŋ
+    case 0x0152: return "OE";  // Œ
+    case 0x0153: return "oe";  // œ
+    case 0x0166: return "T" ;  // Ŧ
+    case 0x0167: return "t" ;  // ŧ
+    case 0x0181: return "B" ;  // Ɓ
+    case 0x0187: return "C" ;  // Ƈ
+    case 0x0188: return "c" ;  // ƈ
+    case 0x018A: return "D" ;  // Ɗ
+    case 0x018F: return "E" ;  // Ə
+    case 0x0191: return "F" ;  // Ƒ
+    case 0x0192: return "f" ;  // ƒ
+    case 0x0193: return "G" ;  // Ɠ
+    case 0x0198: return "K" ;  // Ƙ
+    case 0x0199: return "k" ;  // ƙ
+    case 0x019D: return "N" ;  // Ɲ
+    case 0x01A4: return "P" ;  // Ƥ
+    case 0x01A5: return "p" ;  // ƥ
+    case 0x01AC: return "T" ;  // Ƭ
+    case 0x01AD: return "t" ;  // ƭ
+    case 0x01B2: return "V" ;  // Ʋ
+    case 0x01B3: return "Y" ;  // Ƴ
+    case 0x01B4: return "y" ;  // ƴ
+    case 0x01B5: return "Z" ;  // Ƶ
+    case 0x01B6: return "z" ;  // ƶ
+    case 0x0253: return "b" ;  // ɓ
+    case 0x0257: return "d" ;  // ɗ
+    case 0x0259: return "e" ;  // ə
+    case 0x0260: return "g" ;  // ɠ
+    case 0x0272: return "n" ;  // ɲ
+    case 0x028B: return "v" ;  // ʋ
+    case 0x02BB: return "'" ;  // ʻ
+    case 0x02BC: return "'" ;  // ʼ
+    case 0x02C6: return "^" ;  // ˆ
+    case 0x02C8: return "'" ;  // ˈ
+    case 0x02CA: return "'" ;  // ˊ
+    case 0x02CB: return "'" ;  // ˋ
+    case 0x02DC: return "~" ;  // ˜
+    case 0x1E9E: return "SS";  // ẞ
+    case 0x200B: return ""  ;  // ZERO WIDTH SPACE
+    case 0x200C: return ""  ;  // ZWNJ
+    case 0x200D: return ""  ;  // ZWJ
+    case 0x2010: return "-" ;  // ‐
+    case 0x2011: return "-" ;  // ‑
+    case 0x2012: return "-" ;  // ‒
+    case 0x2013: return "-" ;  // –
+    case 0x2014: return "-" ;  // —
+    case 0x2015: return "-" ;  // ―
+    case 0x2018: return "'" ;  // ‘
+    case 0x2019: return "'" ;  // ’
+    case 0x201A: return "'" ;  // ‚
+    case 0x201B: return "'" ;  // ‛
+    case 0x201C: return "\"";  // “
+    case 0x201D: return "\"";  // ”
+    case 0x201E: return "\"";  // „
+    case 0x201F: return "\"";  // ‟
+    case 0x2022: return "." ;  // •
+    case 0x2027: return "." ;  // ‧
+    case 0x2032: return "'" ;  // ′
+    case 0x2033: return "\"";  // ″
+    case 0x2039: return "'" ;  // ‹
+    case 0x203A: return "'" ;  // ›
+    case 0x2044: return "/" ;  // ⁄
+    case 0x2212: return "-" ;  // −
+    case 0x2215: return "/" ;  // ∕
+    case 0x223C: return "~" ;  // ∼
+    case 0xFEFF: return ""  ;  // BOM
     }
+    return std::string_view();
 }
 
 struct Buffer {
@@ -232,8 +301,26 @@ bool Buffer::verify(int p, int q) {
 struct Needle {
     std::string raw;
     std::string matching;
-    int linebreaks = 0;
+    std::vector<int> linemap;  // starting position within needle of each line; first entry = 0
 };
+
+struct OptionsExt : PlainTextSearch::Options {
+    struct PreFoldTable;
+    PreFoldTable* preFoldTable = 0;
+    bool ascii  = false;
+    bool compat = false;
+    bool strip  = false;
+    void extend(const PlainTextSearch::Options& simpleOptions);
+};
+
+void OptionsExt::extend(const PlainTextSearch::Options& simpleOptions) {
+    static_cast<Options&>(*this) = simpleOptions;
+    ascii  = normalization >= Normalization::ASCII;
+    compat = normalization >= Normalization::Compatible;
+    strip  = ascii || normalization == Normalization::IgnoreMarks
+                   || normalization == Normalization::CompatibleIgnoreMarks; 
+    preFoldTable = 0;  // FIX: Define fold tables as static constexpr and assign appropriately.
+}
 
 }
 
@@ -252,9 +339,9 @@ struct PlainTextSearch::State {
 
     const icu::Normalizer2* norm = 0;
 
-    Buffer  buffer;
-    Needle  needle;
-    Options options;
+    Buffer     buffer;
+    Needle     needle;
+    OptionsExt options;
 
     std::string work1, work2;             // these variables
     std::u16string work3;                 // avoid reallocation
@@ -307,14 +394,15 @@ struct PlainTextSearch::State {
         return doc(p);
     }
 
-    bool     fillBuffer();
-    bool     getBuffer(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
-    bool     getBufferBack(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
-    void     reset();
-    void     resetMatch();
-    bool     search(intptr_t from, intptr_t to, uint64_t timeout);
-    bool     searchBack(intptr_t from, intptr_t to, uint64_t timeout);
-    bool     setCodepageAndConverter(unsigned int cp);
+    bool fillBuffer();
+    bool foldnorm(std::string_view source, std::string& result, std::vector<int>& linemap, icu::Edits* edits);
+    bool getBuffer(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
+    bool getBufferBack(intptr_t from, intptr_t to, int highThreshold = 0x10000, int slop = 0x400);
+    void reset();
+    void resetMatch();
+    bool search(intptr_t from, intptr_t to, uint64_t timeout);
+    bool searchBack(intptr_t from, intptr_t to, uint64_t timeout);
+    bool setCodepageAndConverter(unsigned int cp);
 
 };
 
@@ -482,7 +570,7 @@ bool PlainTextSearch::setup(std::string_view s, unsigned int codepage) {
 }
 
 
-bool PlainTextSearch::find(const std::string& s, const Options& options) {
+bool PlainTextSearch::find(const std::string& s, const Options& simpleOptions) {
 
     if (state) invalidate();
     else state = std::make_unique<State>();
@@ -490,16 +578,20 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
         state->error_message = "Nothing to find.";
         return false;
     }
+
     Needle& needle = state->needle;
+    OptionsExt& options = state->options;
+
     needle.matching.clear();
     needle.raw = s;
-    needle.linebreaks = 0;
-    state->options = options;
+    options.extend(simpleOptions);
 
-    if (options.compatibility) {
+    if (options.normalization == Options::Normalization::None) state->norm = 0;
+    else if (options.compat) {
         UErrorCode ec = U_ZERO_ERROR;
-        state->norm = (options.ignoreMarks || options.ignoreCase) ? icu::Normalizer2::getNFKDInstance(ec)
-                                                                  : icu::Normalizer2::getNFKCInstance(ec);
+        state->norm = (options.ignoreCase || options.strip)
+            ? icu::Normalizer2::getNFKDInstance(ec)
+            : icu::Normalizer2::getNFKCInstance(ec);
         if (U_FAILURE(ec)) {
             state->error_message = "PlainTextSearch encountered an unexpected error: could not get a normalizer.";
             return false;
@@ -507,8 +599,9 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
     }
     else {
         UErrorCode ec = U_ZERO_ERROR;
-        state->norm = (options.ignoreMarks || options.ignoreCase) ? icu::Normalizer2::getNFDInstance(ec)
-                                                                  : icu::Normalizer2::getNFCInstance(ec);
+        state->norm = (options.ignoreCase || options.strip)
+            ? icu::Normalizer2::getNFDInstance(ec)
+            : icu::Normalizer2::getNFCInstance(ec);
         if (U_FAILURE(ec)) {
             state->error_message = "PlainTextSearch encountered an unexpected error: could not get a normalizer.";
             return false;
@@ -524,57 +617,11 @@ bool PlainTextSearch::find(const std::string& s, const Options& options) {
         }
     }
 
-    std::string step1;
-    {
-        icu::StringByteSink<std::string> sink(&step1);
-        UErrorCode ec = U_ZERO_ERROR;
-        state->norm->normalizeUTF8(0, icu::StringPiece(needle.raw.data(), static_cast<int32_t>(needle.raw.length())), sink, 0, ec);
-        if (U_FAILURE(ec)) {
-            state->error_message = "PlainTextSearch encountered an unexpected error: normalization failed.";
-            return false;
-        }
+    if (!state->foldnorm(needle.raw, needle.matching, needle.linemap, 0)) {
+        needle.matching.clear();
+        return false;
     }
 
-    std::string step2;
-    if (options.ignoreCase) {
-        icu::StringByteSink<std::string> sink(&step2);
-        UErrorCode ec = U_ZERO_ERROR;
-        icu::CaseMap::utf8Fold(0, icu::StringPiece(step1.data(), static_cast<int32_t>(step1.length())), sink, 0, ec);
-        if (U_FAILURE(ec)) {
-            state->error_message = "PlainTextSearch encountered an unexpected error: case folding failed.";
-            return false;
-        }
-    }
-    else step2 = std::move(step1);
-
-    std::string step3;
-    for (size_t i = 0; i < step2.length();) {
-        if ((options.ignoreMarks || options.compatibility) && (step2[i] & 0x80)) {
-            size_t j = i;
-            UChar32 u;
-            U8_NEXT(step2.data(), i, step2.length(), u);
-            if (options.ignoreMarks && (U_GET_GC_MASK(u) & U_GC_M_MASK)) continue;
-            if (options.compatibility) {
-                std::string_view v = foldNonDecomposingLatin(u);
-                if (!v.empty()) {
-                    step3 += v;
-                    continue;
-                }
-            }
-            step3 += step2.substr(j, i - j);
-        }
-        else if (step2[i] == '\r') {
-            if (++i == step2.length() || step2[i] != '\n') {
-                step3 += '\n';
-                ++needle.linebreaks;
-            }
-            continue;
-        }
-        else if (step2[i] == '\n') ++needle.linebreaks;
-        step3 += step2[i++];
-    }
-
-    needle.matching = std::move(step3);
     if (!needle.matching.empty()) return true;
     state->error_message = "After normalization and stripping combining marks there is nothing to find.";
     return false;
@@ -994,66 +1041,102 @@ bool PlainTextSearch::State::fillBuffer() {
 
     }
 
+    return foldnorm(buffer.utf, buffer.text, buffer.linemap, &buffer.edits);
+
+}
+
+
+bool PlainTextSearch::State::foldnorm(std::string_view source, std::string& result, std::vector<int>& linemap, icu::Edits* edits) {
+
+    if (options.normalization == Options::Normalization::None) {
+        if (options.ignoreCase) {
+            icu::StringByteSink<std::string> sink(&result);
+            UErrorCode ec = U_ZERO_ERROR;
+            icu::CaseMap::utf8Fold(0, icu::StringPiece(source.data(), static_cast<int32_t>(source.length())), sink, edits, ec);
+            if (U_FAILURE(ec)) {
+                error_message = "PlainTextSearch encountered an unexpected error: case folding failed.";
+                return false;
+            }
+        }
+        else result = source;
+        linemap.clear();
+        // FIX: We still need a linemap for string (file buffer) sources; it could be omitted for Scintilla documents
+        //      -- we could use Scintilla's own line/position mapping instead, I think --
+        //      but not for needles (even if the search will be in a Scintilla document).
+        //      Could use edits == 0 to tell if it's a needle call: too confusing?
+        return true;
+    }
+
+    // FIX: Preliminary locale fold needed here, without unnecessary copying when it doesn't run.
+
     work2.clear();
     edits3.reset();
     {
         icu::StringByteSink<std::string> sink(&work2);
         UErrorCode ec = U_ZERO_ERROR;
-        norm->normalizeUTF8(0, icu::StringPiece(buffer.utf.data(), static_cast<int32_t>(buffer.utf.length())), sink, &edits3, ec);
+        norm->normalizeUTF8(0, icu::StringPiece(source.data(), static_cast<int32_t>(source.length())), sink, &edits3, ec);
+        if (U_FAILURE(ec)) {
+            error_message = "PlainTextSearch encountered an unexpected error: normalization failed.";
+            return false;
+        }
     }
 
     work1.clear();
     edits1.reset();
-    if (options.ignoreCase && (!options.compatibility || options.ignoreMarks)) {
+    if (options.ignoreCase) {
         icu::StringByteSink<std::string> sink(&work1);
         UErrorCode ec = U_ZERO_ERROR;
         icu::CaseMap::utf8Fold(0, icu::StringPiece(work2.data(), static_cast<int32_t>(work2.length())), sink, &edits1, ec);
+        if (U_FAILURE(ec)) {
+            error_message = "PlainTextSearch encountered an unexpected error: case folding failed.";
+            return false;
+        }
     }
     else work1.swap(work2);
 
     composeEdits(edits2, edits3, edits1);
 
-    buffer.text.clear();
-    buffer.text.reserve(work1.size());
+    result.clear();
+    result.reserve(work1.size());
     edits1.reset();
-    buffer.linemap = {0};
+    linemap = {0};
 
     for (int i = 0; i < static_cast<int>(work1.length());) {
-        if ((options.ignoreMarks || options.compatibility) && (work1[i] & 0x80)) {
+        if (options.strip && (work1[i] & 0x80)) {
             int j = i;
             UChar32 u;
             U8_NEXT(work1.data(), i, static_cast<int>(work1.length()), u);
-            if (options.ignoreMarks && (U_GET_GC_MASK(u) & U_GC_M_MASK)) {
+            if (U_GET_GC_MASK(u) & U_GC_M_MASK) {
                 edits1.addReplace(i - j, 0);
                 continue;
             }
-            if (options.compatibility) {
-                std::string_view v = foldNonDecomposingLatin(u);
-                if (!v.empty()) {
-                    buffer.text += v;
+            if (options.ascii) {
+                std::string_view v = foldASCII(u);
+                if (v.data()) {
+                    result += v;
                     edits1.addReplace(i - j, static_cast<int>(v.length()));
                     continue;
                 }
             }
-            buffer.text += work1.substr(j, i - j);
+            result.append(work1.data() + j, i - j);
             edits1.addUnchanged(i - j);
             continue;
         }
         if (work1[i] == '\r') {
             if (++i == static_cast<int>(work1.length()) || work1[i] != '\n') {
-                buffer.text += '\n';
+                result += '\n';
                 edits1.addReplace(1, 1);
-                buffer.linemap.push_back(static_cast<int>(buffer.text.length()));
+                buffer.linemap.push_back(static_cast<int>(result.length()));
             }
             else edits1.addReplace(1, 0);
             continue;
         }
-        if (work1[i] == '\n') buffer.linemap.push_back(static_cast<int>(buffer.text.length() + 1));
-        buffer.text += work1[i++];
+        if (work1[i] == '\n') buffer.linemap.push_back(static_cast<int>(result.length() + 1));
+        result += work1[i++];
         edits1.addUnchanged(1);
     }
 
-    composeEdits(buffer.edits, edits2, edits1);
+    if (edits) composeEdits(*edits, edits2, edits1);
 
     return true;
 
@@ -1083,7 +1166,7 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
                     continue;
                 }
         
-                if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
+                if (!options.strip && q < static_cast<int>(buffer.text.length())) {
                     UChar32 u;
                     int t = q;
                     U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
@@ -1124,16 +1207,13 @@ bool PlainTextSearch::State::search(intptr_t from, intptr_t to, uint64_t timeout
             intptr_t bufferEnd = buffer.position + buffer.length;
             if (bufferEnd >= end || bufferEnd >= to) break;
 
-            if (needle.linebreaks) {
+            if (needle.linemap.size() > 1) {
                 int t = static_cast<int>(buffer.text.length() - needle.matching.length());
                 U8_FWD_1(buffer.text.data(), t, static_cast<int>(buffer.text.length()));
                 docPosition = buffer.position + buffer.buf2doc(t);
             }
             else docPosition = bufferEnd;
         
-            docPosition = !needle.linebreaks ? bufferEnd
-                : buffer.position + buffer.buf2doc(static_cast<int>(buffer.text.length() - needle.matching.length())) + 1;
-
             if (timeout && GetTickCount64() >= timeout) {
                 resetMatch();
                 matched_position = docPosition;
@@ -1176,7 +1256,7 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                     continue;
                 }
 
-                if (!options.ignoreMarks && q < static_cast<int>(buffer.text.length())) {
+                if (!options.strip && q < static_cast<int>(buffer.text.length())) {
                     if (!p) break;
                     UChar32 u;
                     int t = q;
@@ -1218,17 +1298,12 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
 
             if (!buffer.position || buffer.position <= to) break;
 
-            docPosition = !needle.linebreaks ? buffer.position
-                : buffer.position + buffer.buf2doc(static_cast<int>(needle.matching.length())) - 1;
-
-            if (needle.linebreaks) {
+            if (needle.linemap.size() > 1) {
                 int t = static_cast<int>(needle.matching.length());
                 U8_BACK_1(reinterpret_cast<uint8_t*>(buffer.text.data()), 0, t);
                 docPosition = buffer.position + buffer.buf2doc(t);
             }
             else docPosition = buffer.position;
-
-
 
             if (timeout && GetTickCount64() >= timeout) {
                 resetMatch();

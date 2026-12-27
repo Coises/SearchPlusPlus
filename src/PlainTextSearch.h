@@ -32,10 +32,11 @@ class PlainTextSearch {
 public:
 
     struct Options {
-        bool ignoreCase    = false;
-        bool ignoreMarks   = false;
-        bool compatibility = false;
-        bool wholeWord     = false;
+        enum class Normalization { None, Canonical, IgnoreMarks, Compatible, CompatibleIgnoreMarks,
+                                   ASCII, German };
+        Normalization normalization = Normalization::Canonical;
+        bool ignoreCase = false;
+        bool wholeWord  = false;
         bool operator==(const Options&) const = default;
     };
 
