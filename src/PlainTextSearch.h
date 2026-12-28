@@ -33,7 +33,7 @@ public:
 
     struct Options {
         enum class Normalization { None, Canonical, IgnoreMarks, Compatible, CompatibleIgnoreMarks,
-                                   ASCII, German };
+                                   ASCII, Nordic, German };
         Normalization normalization = Normalization::Canonical;
         bool ignoreCase = false;
         bool wholeWord  = false;

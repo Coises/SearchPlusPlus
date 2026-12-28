@@ -95,5 +95,6 @@ NLOHMANN_JSON_SERIALIZE_ENUM(PlainTextSearch::Options::Normalization, {
     {PlainTextSearch::Options::Normalization::Compatible           , "Compatible"           },
     {PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks, "CompatibleIgnoreMarks"},
     {PlainTextSearch::Options::Normalization::ASCII                , "ASCII"                },
+    {PlainTextSearch::Options::Normalization::Nordic               , "Nordic"               },
     {PlainTextSearch::Options::Normalization::German               , "German"               }
     })

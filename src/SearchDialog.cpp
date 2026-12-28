@@ -708,7 +708,8 @@ void synchronizeDialogItems(HWND hwndDlg) {
     case PlainTextSearch::Options::Normalization::Compatible           : SendMessage(hwndNorm, CB_SETCURSEL, 3, 0); break;
     case PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks: SendMessage(hwndNorm, CB_SETCURSEL, 4, 0); break;
     case PlainTextSearch::Options::Normalization::ASCII                : SendMessage(hwndNorm, CB_SETCURSEL, 5, 0); break;
-    case PlainTextSearch::Options::Normalization::German               : SendMessage(hwndNorm, CB_SETCURSEL, 6, 0); break;
+    case PlainTextSearch::Options::Normalization::Nordic               : SendMessage(hwndNorm, CB_SETCURSEL, 6, 0); break;
+    case PlainTextSearch::Options::Normalization::German               : SendMessage(hwndNorm, CB_SETCURSEL, 7, 0); break;
     default                                                            : SendMessage(hwndNorm, CB_SETCURSEL, 1, 0); break;
     }
 
@@ -757,11 +758,12 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
         HWND hwndNorm = GetDlgItem(hwndDlg, IDC_SEARCH_NORM);
         SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None"                        ));
         SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Basic (canonical)"           ));
-        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ignore accents and marks"    ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ignore marks (accents)"      ));
         SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility"               ));
-        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility, accents/marks"));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility + ignore marks"));
         SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII"                       ));
-        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"German/ASCII"                ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII (Danish/Norwegian)"    ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII (German)"              ));
 
         synchronizeDialogItems(hwndDlg);
         
@@ -867,7 +869,8 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
             case 3 : data.ptNorm = PlainTextSearch::Options::Normalization::Compatible           ; return TRUE;
             case 4 : data.ptNorm = PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks; return TRUE;
             case 5 : data.ptNorm = PlainTextSearch::Options::Normalization::ASCII                ; return TRUE;
-            case 6 : data.ptNorm = PlainTextSearch::Options::Normalization::German               ; return TRUE;
+            case 6 : data.ptNorm = PlainTextSearch::Options::Normalization::Nordic               ; return TRUE;
+            case 7 : data.ptNorm = PlainTextSearch::Options::Normalization::German               ; return TRUE;
             default: data.ptNorm = PlainTextSearch::Options::Normalization::Canonical            ; return TRUE;
             }
         case IDC_SEARCH_PLAIN:

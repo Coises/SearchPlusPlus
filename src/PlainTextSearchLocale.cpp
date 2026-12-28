@@ -76,7 +76,7 @@ bool foldGerman(std::string_view source, std::string& folded, icu::Edits& edits)
 
         // Possible A/O/U/a/o/u followed by U+0308 (\xCC\x88)
 
-        if (pos > 0 && pos + 1 < len && source[pos + 1] == '\0x88') {
+        if (pos > 0 && pos + 1 < len && source[pos + 1] == '\x88') {
             std::string_view repl;
             switch (source[pos - 1]) {
             case 'A': repl = "Ae"; break;
@@ -118,9 +118,111 @@ bool foldGerman(std::string_view source, std::string& folded, icu::Edits& edits)
 }
 
 
+bool foldNordic(std::string_view source, std::string& folded, icu::Edits& edits) {
+
+    const size_t len = source.size();
+
+    bool changed = false;
+    size_t copied = 0;
+
+    for (size_t pos = 0; pos < len;) {
+
+        // 0xC3: start of precomposed Å (\x85), Ø (\x98), å (\xA5), ø (\xB8)
+        // 0xCC: start of U+030A combining ring above (\xCC\x8A)
+        // 0xE2: start of U+212B Ångström sign (\xE2\x84\xAB)
+
+        pos = source.find_first_of("\xC3\xCC\xE2", pos);
+        if (pos == std::string_view::npos) break;
+
+        if (source[pos] == '\xC3' && pos + 1 < len) {
+            std::string_view repl;
+            switch (source[pos + 1]) {
+            case '\x85': repl = "Aa"; break; // Å
+            case '\x98': repl = "Oe"; break; // Ø
+            case '\xA5': repl = "aa"; break; // å
+            case '\xB8': repl = "oe"; break; // ø
+            default: pos += 2; continue;
+            }
+            if (!changed) {
+                changed = true;
+                folded.clear();
+                folded.reserve(len + 16);
+                edits.reset();
+            }
+            if (pos > copied) {
+                folded.append(source.substr(copied, pos - copied));
+                edits.addUnchanged(static_cast<int32_t>(pos - copied));
+            }
+            folded.append(repl);
+            edits.addReplace(2, 2);
+            pos += 2;
+            copied = pos;
+            continue;
+        }
+
+        // Possible A/a followed by U+030A (\xCC\x8A)
+
+        if (source[pos] == '\xCC' && pos > 0 && pos + 1 < len && source[pos + 1] == '\x8A') {
+            std::string_view repl;
+            switch (source[pos - 1]) {
+            case 'A': repl = "Aa"; break;
+            case 'a': repl = "aa"; break;
+            default: pos += 2; continue;
+            }
+            if (!changed) {
+                changed = true;
+                folded.clear();
+                folded.reserve(len + 16);
+                edits.reset();
+            }
+            if (pos - 1 > copied) {
+                folded.append(source.substr(copied, pos - 1 - copied));
+                edits.addUnchanged(static_cast<int32_t>(pos - 1 - copied));
+            }
+            folded.append(repl);
+            edits.addReplace(3, 2);
+            pos += 2;
+            copied = pos;
+            continue;
+        }
+
+        // U+212B Ångström sign (\xE2\x84\xAB), canonically equivalent to Å (U+00C5)
+
+        if (source[pos] == '\xE2' && pos + 2 < len && source[pos + 1] == '\x84' && source[pos + 2] == '\xAB') {
+            if (!changed) {
+                changed = true;
+                folded.clear();
+                folded.reserve(len + 16);
+                edits.reset();
+            }
+            if (pos > copied) {
+                folded.append(source.substr(copied, pos - copied));
+                edits.addUnchanged(static_cast<int32_t>(pos - copied));
+            }
+            folded.append("Aa");
+            edits.addReplace(3, 2);
+            pos += 3;
+            copied = pos;
+            continue;
+        }
+
+        ++pos;
+    }
+
+    if (!changed) return false;
+    if (len > copied) {
+        folded.append(source.substr(copied, len - copied));
+        edits.addUnchanged(static_cast<int32_t>(len - copied));
+    }
+    return true;
+
+}
+
+
 }
 
 PreFolder getPreFolder(const PlainTextSearch::Options& options) {
-    if (options.normalization == PlainTextSearch::Options::Normalization::German) return foldGerman;
+    if      (options.normalization == PlainTextSearch::Options::Normalization::German) return foldGerman;
+    else if (options.normalization == PlainTextSearch::Options::Normalization::Nordic) return foldNordic;
     return 0;
 }
