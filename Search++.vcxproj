@@ -76,6 +76,7 @@
     <ClCompile Include="src\MakeVisible.cpp" />
     <ClCompile Include="src\Numeric.cpp" />
     <ClCompile Include="src\PlainTextSearch.cpp" />
+    <ClCompile Include="src\PlainTextSearchLocale.cpp" />
     <ClCompile Include="src\ProcessFileSearchResults.cpp" />
     <ClCompile Include="src\ProgressDialog.cpp" />
     <ClCompile Include="src\RegularExpression.cpp" />

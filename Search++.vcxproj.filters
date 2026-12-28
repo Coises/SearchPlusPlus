@@ -151,6 +151,9 @@
     <ClInclude Include="src\HiddenLines.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\PlainTextSearch.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\About.cpp">
@@ -235,6 +238,12 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\HiddenLines.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PlainTextSearch.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PlainTextSearchLocale.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

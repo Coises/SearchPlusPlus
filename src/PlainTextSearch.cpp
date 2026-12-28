@@ -36,6 +36,9 @@
 #include <windows.h>
 #include "PlainTextSearch.h"
 
+using PreFolder = bool (*)(std::string_view, std::string&, icu::Edits&);
+PreFolder getPreFolder(const PlainTextSearch::Options& options);
+
 
 namespace {
 
@@ -299,14 +302,13 @@ bool Buffer::verify(int p, int q) {
 }
 
 struct Needle {
-    std::string raw;
-    std::string matching;
+    std::string raw;           // search needle as given to find(...) (always UTF-8)
+    std::string matching;      // search needle after normalizing and folding
     std::vector<int> linemap;  // starting position within needle of each line; first entry = 0
 };
 
 struct OptionsExt : PlainTextSearch::Options {
-    struct PreFoldTable;
-    PreFoldTable* preFoldTable = 0;
+    PreFolder preFolder = 0;
     bool ascii  = false;
     bool compat = false;
     bool strip  = false;
@@ -319,7 +321,7 @@ void OptionsExt::extend(const PlainTextSearch::Options& simpleOptions) {
     compat = normalization >= Normalization::Compatible;
     strip  = ascii || normalization == Normalization::IgnoreMarks
                    || normalization == Normalization::CompatibleIgnoreMarks; 
-    preFoldTable = 0;  // FIX: Define fold tables as static constexpr and assign appropriately.
+    preFolder = getPreFolder(*this);
 }
 
 }
@@ -1049,6 +1051,9 @@ bool PlainTextSearch::State::fillBuffer() {
 bool PlainTextSearch::State::foldnorm(std::string_view source, std::string& result, std::vector<int>& linemap, icu::Edits* edits) {
 
     if (options.normalization == Options::Normalization::None) {
+
+        if (edits) edits->reset();
+
         if (options.ignoreCase) {
             icu::StringByteSink<std::string> sink(&result);
             UErrorCode ec = U_ZERO_ERROR;
@@ -1059,27 +1064,35 @@ bool PlainTextSearch::State::foldnorm(std::string_view source, std::string& resu
             }
         }
         else result = source;
-        linemap.clear();
-        // FIX: We still need a linemap for string (file buffer) sources; it could be omitted for Scintilla documents
-        //      -- we could use Scintilla's own line/position mapping instead, I think --
-        //      but not for needles (even if the search will be in a Scintilla document).
-        //      Could use edits == 0 to tell if it's a needle call: too confusing?
+
+        linemap = {0};
+        for (size_t p = 0; (p = result.find_first_of("\r\n", p)) != std::string::npos;) {
+            if (result[p] == '\n') buffer.linemap.push_back(static_cast<int>(++p));
+            else if (++p < result.length() && result[p] == '\n') buffer.linemap.push_back(static_cast<int>(++p));
+            else buffer.linemap.push_back(static_cast<int>(p));
+        }
         return true;
+
     }
 
-    // FIX: Preliminary locale fold needed here, without unnecessary copying when it doesn't run.
+    std::string_view prefolded;
+    edits1.reset();
+    if (options.preFolder && options.preFolder(source, work1, edits1)) prefolded = std::string_view(work1);
+                                                                  else prefolded = source;
 
     work2.clear();
-    edits3.reset();
+    edits2.reset();
     {
         icu::StringByteSink<std::string> sink(&work2);
         UErrorCode ec = U_ZERO_ERROR;
-        norm->normalizeUTF8(0, icu::StringPiece(source.data(), static_cast<int32_t>(source.length())), sink, &edits3, ec);
+        norm->normalizeUTF8(0, icu::StringPiece(prefolded.data(), static_cast<int32_t>(prefolded.length())), sink, &edits2, ec);
         if (U_FAILURE(ec)) {
             error_message = "PlainTextSearch encountered an unexpected error: normalization failed.";
             return false;
         }
     }
+
+    composeEdits(edits3, edits1, edits2);
 
     work1.clear();
     edits1.reset();
