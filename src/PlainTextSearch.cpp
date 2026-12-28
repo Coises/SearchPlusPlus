@@ -1055,6 +1055,7 @@ bool PlainTextSearch::State::foldnorm(std::string_view source, std::string& resu
         if (edits) edits->reset();
 
         if (options.ignoreCase) {
+            result.clear();
             icu::StringByteSink<std::string> sink(&result);
             UErrorCode ec = U_ZERO_ERROR;
             icu::CaseMap::utf8Fold(0, icu::StringPiece(source.data(), static_cast<int32_t>(source.length())), sink, edits, ec);

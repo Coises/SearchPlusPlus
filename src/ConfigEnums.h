@@ -23,6 +23,7 @@
 
 #include "Framework/ConfigFramework.h"
 #include "Host/ScintillaTypes.h"
+#include "PlainTextSearch.h"
 
 // Define enumerations for use with config, and tell the JSON package how represent them in the configuration file
 
@@ -85,4 +86,14 @@ NLOHMANN_JSON_SERIALIZE_ENUM(FileDateType, {
     {FileDateType::Created , "Created" },
     {FileDateType::Modified, "Modified"},
     {FileDateType::Accessed, "Accessed"}
+    })
+
+NLOHMANN_JSON_SERIALIZE_ENUM(PlainTextSearch::Options::Normalization, {
+    {PlainTextSearch::Options::Normalization::None                 , "None"                 },
+    {PlainTextSearch::Options::Normalization::Canonical            , "Canonical"            },
+    {PlainTextSearch::Options::Normalization::IgnoreMarks          , "IgnoreMarks"          },
+    {PlainTextSearch::Options::Normalization::Compatible           , "Compatible"           },
+    {PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks, "CompatibleIgnoreMarks"},
+    {PlainTextSearch::Options::Normalization::ASCII                , "ASCII"                },
+    {PlainTextSearch::Options::Normalization::German               , "German"               }
     })

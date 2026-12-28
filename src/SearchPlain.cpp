@@ -45,10 +45,7 @@ SearchResult singleFind(SearchRequest& req, bool postReplace = false) {
                  : (inSelection ? req.ranges.front().cpMin : wrap ? 0              : std::max(sci.Anchor(), sci.CurrentPos()));
 
     PlainTextSearch::Options ptsopt;
-    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::ASCII
-                                                                : PlainTextSearch::Options::Normalization::Compatible)
-                                            : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
-                                                                : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.normalization = data.ptNorm;
     ptsopt.ignoreCase = !data.matchCase;
     ptsopt.wholeWord  = data.wholeWord;
     PlainTextSearch pts(sci);
@@ -193,10 +190,7 @@ bool progressiveSearch(ProgressInfo& pi) {
 SearchResult multipleSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
     PlainTextSearch::Options ptsopt;
-    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks
-                                                                : PlainTextSearch::Options::Normalization::Compatible)
-                                            : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
-                                                                : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.normalization = data.ptNorm;
     ptsopt.ignoreCase = !data.matchCase;
     ptsopt.wholeWord  = data.wholeWord;
     ProgressInfoPlain pip(req);
@@ -224,10 +218,7 @@ void openDocumentsPrepare(ProgressInfo& pi) {
 SearchResult openDocumentsSearch(SearchRequest& req) {
     if (req.find.empty()) return req.error(L"Nothing to find.");
     PlainTextSearch::Options ptsopt;
-    ptsopt.normalization = data.compatMatch ? (data.ignoreMarks ? PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks
-        : PlainTextSearch::Options::Normalization::Compatible)
-        : (data.ignoreMarks ? PlainTextSearch::Options::Normalization::IgnoreMarks
-            : PlainTextSearch::Options::Normalization::Canonical);
+    ptsopt.normalization = data.ptNorm;
     ptsopt.ignoreCase = !data.matchCase;
     ptsopt.wholeWord  = data.wholeWord;
     ProgressInfoPlain pip(req);

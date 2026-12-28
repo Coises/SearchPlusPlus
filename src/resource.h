@@ -33,10 +33,10 @@
 #define IDC_SEARCH_MATCHCASE            1212
 #define IDC_SEARCH_DOTALL               1213
 #define IDC_SEARCH_WHOLEWORD            1214
-#define IDC_SEARCH_FREESPACING          1215
-#define IDC_SEARCH_IGNOREMARKS          1216
-#define IDC_SEARCH_UNICODEWORD          1217
-#define IDC_SEARCH_COMPAT               1218
+#define IDC_SEARCH_NORM_LABEL           1215
+#define IDC_SEARCH_NORM                 1216
+#define IDC_SEARCH_FREESPACING          1217
+#define IDC_SEARCH_UNICODEWORD          1218
 #define IDC_SEARCH_MESSAGE              1219
 #define IDC_SEARCH_PROGRESS_BAR         1401
 #define IDC_SEARCH_PROGRESS_MESSAGE     1402
@@ -167,7 +167,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        220
 #define _APS_NEXT_COMMAND_VALUE         40029
-#define _APS_NEXT_CONTROL_VALUE         2110
+#define _APS_NEXT_CONTROL_VALUE         2112
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

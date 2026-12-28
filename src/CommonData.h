@@ -20,6 +20,7 @@
 #include "ConfigEnums.h"
 #include "ScintillaControl.h"
 #include "Search.h"
+#include "PlainTextSearch.h"
 
 
 // Common data structure
@@ -83,13 +84,14 @@ inline struct CommonData {
     config<CopyMarkedSeparator> copyMarkedSeparator     = { "copy marked separator"     , CopyMarkedSeparator::Line };
     config<std::string>         copyMarkedSeparatorText = { "copy marked separator text", ""                        };
 
-    config<bool> compatMatch  = { "compatibility matches"  , false };
     config<bool> dotAll       = { "period matches all"     , false };
     config<bool> freeSpacing  = { "free spacing"           , false };
-    config<bool> ignoreMarks  = { "ignore marks"           , false };
     config<bool> matchCase    = { "match case"             , false };
     config<bool> wholeWord    = { "match whole word only"  , false };
     config<bool> uniWordBound = { "unicode word boundaries", true  };
+
+    config<PlainTextSearch::Options::Normalization> ptNorm =
+        { "plain text normalization", PlainTextSearch::Options::Normalization::Canonical};
 
     config<SearchEngine> searchEngine     = { "search engine"     , SearchEngine::Plain };
     config<unsigned int> buttonFind       = { "Find command"      , SearchCommand(SearchCommand::Find                          ) };

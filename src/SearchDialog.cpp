@@ -311,11 +311,11 @@ HWND setupSearchBox(HWND hwndDlg, int box, ScintillaControl& sc) {
 // Reference information for control locations, used in WM_SIZE
 
 RECT hPlain, hBoost, hICU, hTools, hFindbox, hReplbox, hFind, hCount, hFindAll, hReplace, hReplaceAll,
-     hMatchCase, hDotAll, hWholeWord, hFreeSpacing, hIgnoreMarks, hUnicodeWord, hCompat, hMessage, hClient,
+     hMatchCase, hDotAll, hWholeWord, hFreeSpacing, hNormLabel, hUnicodeWord, hNorm, hMessage, hClient,
      vPlain, vBoost, vICU, vTools, vFindbox, vReplbox, vFind, vCount, vFindAll, vReplace, vReplaceAll,
-     vMatchCase, vDotAll, vWholeWord, vFreeSpacing, vIgnoreMarks, vUnicodeWord, vCompat, vMessage, vClient,
+     vMatchCase, vDotAll, vWholeWord, vFreeSpacing, vNormLabel, vUnicodeWord, vNorm, vMessage, vClient,
      wPlain, wBoost, wICU, wTools, wFindbox, wReplbox, wFind, wCount, wFindAll, wReplace, wReplaceAll,
-     wMatchCase, wDotAll, wWholeWord, wFreeSpacing, wIgnoreMarks, wUnicodeWord, wCompat, wMessage, wClient;
+     wMatchCase, wDotAll, wWholeWord, wFreeSpacing, wNormLabel, wUnicodeWord, wNorm, wMessage, wClient;
 
 void GetControlReferencesForLayout(HWND hwndDlg) {
     RECT window, client;
@@ -335,10 +335,10 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     hMatchCase   = { 25,  84,  77,  94};
     hDotAll      = { 82,  84, 174,  94};
     hWholeWord   = { 87,  84, 156,  94};
+    hNormLabel   = {168,  85, 218,  93};
+    hNorm        = {223,  83, 337, 113};
     hFreeSpacing = {179,  84, 236,  94};
-    hIgnoreMarks = {166,  84, 230,  94};
     hUnicodeWord = {241,  84, 338,  94};
-    hCompat      = {241,  84, 338,  94};
     hMessage     = {  7, 104, 356, 112};
     hClient      = {  0,   0, 363, 116};
     vPlain       = {  7,   7,  44,  19};
@@ -352,10 +352,10 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     vMatchCase   = {  7,  81,  59,  91};
     vDotAll      = { 79,  81, 171,  91};
     vWholeWord   = { 79,  81, 171,  91};
+    vNormLabel   = {  7,  95,  57, 103};
+    vNorm        = { 62,  93, 176, 123};
     vFreeSpacing = {  7,  94,  64, 104};
-    vIgnoreMarks = {  7,  94,  71, 104};
     vUnicodeWord = { 79,  94, 176, 104};
-    vCompat      = { 79,  94, 176, 104};
     vReplbox     = {  7, 110, 176, 141};
     vReplace     = { 18, 147,  87, 161};
     vReplaceAll  = { 96, 147, 165, 161};
@@ -375,10 +375,10 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     wMatchCase   = {226, 45, 278, 55};
     wDotAll      = {283, 45, 375, 55};
     wWholeWord   = {288, 45, 357, 55};
+    wNormLabel   = {362, 46, 412, 54};
+    wNorm        = {417, 44, 531, 56};
     wFreeSpacing = {380, 45, 437, 55};
-    wIgnoreMarks = {367, 45, 431, 55};
     wUnicodeWord = {442, 45, 539, 55};
-    wCompat      = {442, 45, 539, 55};
     wMessage     = { 51, 62, 688, 70};
     wClient      = {  0,  0, 695, 72};
     MapDialogRect(hwndDlg, &hPlain);
@@ -396,9 +396,9 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     MapDialogRect(hwndDlg, &hDotAll);
     MapDialogRect(hwndDlg, &hWholeWord);
     MapDialogRect(hwndDlg, &hFreeSpacing);
-    MapDialogRect(hwndDlg, &hIgnoreMarks);
+    MapDialogRect(hwndDlg, &hNormLabel);
     MapDialogRect(hwndDlg, &hUnicodeWord);
-    MapDialogRect(hwndDlg, &hCompat);
+    MapDialogRect(hwndDlg, &hNorm);
     MapDialogRect(hwndDlg, &hMessage);
     MapDialogRect(hwndDlg, &hClient);
     MapDialogRect(hwndDlg, &vPlain);
@@ -416,9 +416,9 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     MapDialogRect(hwndDlg, &vDotAll);
     MapDialogRect(hwndDlg, &vWholeWord);
     MapDialogRect(hwndDlg, &vFreeSpacing);
-    MapDialogRect(hwndDlg, &vIgnoreMarks);
+    MapDialogRect(hwndDlg, &vNormLabel);
     MapDialogRect(hwndDlg, &vUnicodeWord);
-    MapDialogRect(hwndDlg, &vCompat);
+    MapDialogRect(hwndDlg, &vNorm);
     MapDialogRect(hwndDlg, &vMessage);
     MapDialogRect(hwndDlg, &vClient);
     MapDialogRect(hwndDlg, &wPlain);
@@ -436,9 +436,9 @@ void GetControlReferencesForLayout(HWND hwndDlg) {
     MapDialogRect(hwndDlg, &wDotAll);
     MapDialogRect(hwndDlg, &wWholeWord);
     MapDialogRect(hwndDlg, &wFreeSpacing);
-    MapDialogRect(hwndDlg, &wIgnoreMarks);
+    MapDialogRect(hwndDlg, &wNormLabel);
     MapDialogRect(hwndDlg, &wUnicodeWord);
-    MapDialogRect(hwndDlg, &wCompat);
+    MapDialogRect(hwndDlg, &wNorm);
     MapDialogRect(hwndDlg, &wMessage);
     MapDialogRect(hwndDlg, &wClient);
 }
@@ -487,9 +487,9 @@ void layoutDialog(HWND hwndDlg) {
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), vDotAll     , dx, dy, 0, 0  , 0.5, 0.5);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), vWholeWord  , dx, dy, 0, 0  , 0.5, 0.5);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), vFreeSpacing, dx, dy, 0, 0  , 0.5, 0.5);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), vIgnoreMarks, dx, dy, 0, 0  , 0.5, 0.5);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), vNormLabel  , dx, dy, 0, 0  , 0.5, 0.5);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), vUnicodeWord, dx, dy, 0, 0  , 0.5, 0.5);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), vCompat     , dx, dy, 0, 0  , 0.5, 0.5);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), vNorm       , dx, dy, 0, 0  , 0.5, 0.5);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_MESSAGE    ), vMessage    , dx, dy, 1, 0  , 0  , 1  );
     }
     else if (layoutWide) {
@@ -520,9 +520,9 @@ void layoutDialog(HWND hwndDlg) {
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), wDotAll     , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), wWholeWord  , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), wFreeSpacing, dx, dy, 0  , 0, 0.5 , 1);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), wIgnoreMarks, dx, dy, 0  , 0, 0.5 , 1);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), wNormLabel  , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), wUnicodeWord, dx, dy, 0  , 0, 0.5 , 1);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), wCompat     , dx, dy, 0  , 0, 0.5 , 1);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), wNorm       , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_MESSAGE    ), wMessage    , dx, dy, 1  , 0, 0   , 1);
     }
     else {
@@ -553,9 +553,9 @@ void layoutDialog(HWND hwndDlg) {
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), hDotAll     , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), hWholeWord  , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), hFreeSpacing, dx, dy, 0  , 0, 0.5 , 1);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), hIgnoreMarks, dx, dy, 0  , 0, 0.5 , 1);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), hNormLabel  , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), hUnicodeWord, dx, dy, 0  , 0, 0.5 , 1);
-        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), hCompat     , dx, dy, 0  , 0, 0.5 , 1);
+        adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), hNorm       , dx, dy, 0  , 0, 0.5 , 1);
         adjustControlPos(GetDlgItem(hwndDlg, IDC_SEARCH_MESSAGE    ), hMessage    , dx, dy, 1  , 0, 0   , 1);
     }
     InvalidateRect(data.searchDialog, 0, TRUE);
@@ -701,10 +701,19 @@ void synchronizeDialogItems(HWND hwndDlg) {
     default:                     CheckRadioButton(hwndDlg, IDC_SEARCH_PLAIN, IDC_SEARCH_ICU, IDC_SEARCH_PLAIN);
     }
 
-    data.compatMatch .put(hwndDlg, IDC_SEARCH_COMPAT     );
+    HWND hwndNorm = GetDlgItem(hwndDlg, IDC_SEARCH_NORM);
+    switch (data.ptNorm) {
+    case PlainTextSearch::Options::Normalization::None                 : SendMessage(hwndNorm, CB_SETCURSEL, 0, 0); break;
+    case PlainTextSearch::Options::Normalization::IgnoreMarks          : SendMessage(hwndNorm, CB_SETCURSEL, 2, 0); break;
+    case PlainTextSearch::Options::Normalization::Compatible           : SendMessage(hwndNorm, CB_SETCURSEL, 3, 0); break;
+    case PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks: SendMessage(hwndNorm, CB_SETCURSEL, 4, 0); break;
+    case PlainTextSearch::Options::Normalization::ASCII                : SendMessage(hwndNorm, CB_SETCURSEL, 5, 0); break;
+    case PlainTextSearch::Options::Normalization::German               : SendMessage(hwndNorm, CB_SETCURSEL, 6, 0); break;
+    default                                                            : SendMessage(hwndNorm, CB_SETCURSEL, 1, 0); break;
+    }
+
     data.dotAll      .put(hwndDlg, IDC_SEARCH_DOTALL     );
     data.freeSpacing .put(hwndDlg, IDC_SEARCH_FREESPACING);
-    data.ignoreMarks .put(hwndDlg, IDC_SEARCH_IGNOREMARKS);
     data.matchCase   .put(hwndDlg, IDC_SEARCH_MATCHCASE  );
     data.uniWordBound.put(hwndDlg, IDC_SEARCH_UNICODEWORD);
     data.wholeWord   .put(hwndDlg, IDC_SEARCH_WHOLEWORD  );
@@ -718,17 +727,17 @@ void synchronizeDialogItems(HWND hwndDlg) {
     if (data.searchEngine == SearchEngine::Plain) {
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), SW_HIDE);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), SW_HIDE);
+        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), SW_SHOW);
+        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), SW_SHOW);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), SW_HIDE);
-        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), SW_SHOW);
-        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), SW_SHOW);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), SW_SHOW);
     }
     else {
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), SW_SHOW);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), SW_SHOW);
+        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), SW_HIDE);
+        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), SW_HIDE);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), data.searchEngine == SearchEngine::ICU ? SW_SHOW : SW_HIDE);
-        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), SW_HIDE);
-        ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), SW_HIDE);
         ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), SW_HIDE);
     }
 
@@ -744,6 +753,16 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
         setupSearchBox(hwndDlg, IDC_SEARCH_FINDBOX, data.find);
         setupSearchBox(hwndDlg, IDC_SEARCH_REPLBOX, data.repl);
         GetControlReferencesForLayout(hwndDlg);
+
+        HWND hwndNorm = GetDlgItem(hwndDlg, IDC_SEARCH_NORM);
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None"                        ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Basic (canonical)"           ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ignore accents and marks"    ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility"               ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility, accents/marks"));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII"                       ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"German/ASCII"                ));
+
         synchronizeDialogItems(hwndDlg);
         
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_PLAIN      ), subclassOther, 0, 0);
@@ -753,10 +772,9 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_MATCHCASE  ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), subclassOther, 0, 0);
+        SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), subclassOther, 0, 0);
-        SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), subclassOther, 0, 0);
-        SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_FIND       ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_COUNT      ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SEARCH_FINDALL    ), subclassOther, 0, 0);
@@ -837,13 +855,21 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
             showMessage(hwndDlg, result);
             return TRUE;
         }
-        case IDC_SEARCH_COMPAT     : data.compatMatch .get(hwndDlg, IDC_SEARCH_COMPAT     ); data.context.clear(); return TRUE;
         case IDC_SEARCH_DOTALL     : data.dotAll      .get(hwndDlg, IDC_SEARCH_DOTALL     ); data.context.clear(); return TRUE;
         case IDC_SEARCH_FREESPACING: data.freeSpacing .get(hwndDlg, IDC_SEARCH_FREESPACING); data.context.clear(); return TRUE;
-        case IDC_SEARCH_IGNOREMARKS: data.ignoreMarks .get(hwndDlg, IDC_SEARCH_IGNOREMARKS); data.context.clear(); return TRUE;
         case IDC_SEARCH_MATCHCASE  : data.matchCase   .get(hwndDlg, IDC_SEARCH_MATCHCASE  ); data.context.clear(); return TRUE;
         case IDC_SEARCH_UNICODEWORD: data.uniWordBound.get(hwndDlg, IDC_SEARCH_UNICODEWORD); data.context.clear(); return TRUE;
         case IDC_SEARCH_WHOLEWORD  : data.wholeWord   .get(hwndDlg, IDC_SEARCH_WHOLEWORD  ); data.context.clear(); return TRUE;
+        case IDC_SEARCH_NORM:
+            switch (SendDlgItemMessage(hwndDlg, IDC_SEARCH_NORM, CB_GETCURSEL, 0, 0)) {
+            case 0 : data.ptNorm = PlainTextSearch::Options::Normalization::None                 ; return TRUE;
+            case 2 : data.ptNorm = PlainTextSearch::Options::Normalization::IgnoreMarks          ; return TRUE;
+            case 3 : data.ptNorm = PlainTextSearch::Options::Normalization::Compatible           ; return TRUE;
+            case 4 : data.ptNorm = PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks; return TRUE;
+            case 5 : data.ptNorm = PlainTextSearch::Options::Normalization::ASCII                ; return TRUE;
+            case 6 : data.ptNorm = PlainTextSearch::Options::Normalization::German               ; return TRUE;
+            default: data.ptNorm = PlainTextSearch::Options::Normalization::Canonical            ; return TRUE;
+            }
         case IDC_SEARCH_PLAIN:
         case IDC_SEARCH_BOOST:
         case IDC_SEARCH_ICU:
@@ -855,16 +881,16 @@ INT_PTR CALLBACK searchDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), SW_HIDE);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), SW_HIDE);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), SW_HIDE);
-                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), SW_SHOW);
-                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), SW_SHOW);
+                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), SW_SHOW);
+                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), SW_SHOW);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), SW_SHOW);
             }
             else {
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_DOTALL     ), SW_SHOW);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_FREESPACING), SW_SHOW);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_UNICODEWORD), data.searchEngine == SearchEngine::ICU ? SW_SHOW : SW_HIDE);
-                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_COMPAT     ), SW_HIDE);
-                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_IGNOREMARKS), SW_HIDE);
+                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM_LABEL ), SW_HIDE);
+                ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_NORM       ), SW_HIDE);
                 ShowWindow(GetDlgItem(hwndDlg, IDC_SEARCH_WHOLEWORD  ), SW_HIDE);
                 SearchCommand sc(data.buttonFind.value);
                 if (sc.extent == SearchCommand::Backward) {
