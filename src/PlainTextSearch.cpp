@@ -540,14 +540,14 @@ bool PlainTextSearch::can_search() const {
 
 void PlainTextSearch::invalidate(bool buffer) {
     if (state) {
-        if (buffer) {
-            state->buffer.invalidate();
-            state->resetMatch();
-        }
+        if (buffer) state->buffer.invalidate();
         if (state->scip) {
             state->end = state->gap = 0;
             state->pt1 = state->pt2 = 0;
         }
+        state->matched_view     = std::string_view();
+        state->length_in_view   = 0;
+        state->position_in_view = 0;
     }
 }
 

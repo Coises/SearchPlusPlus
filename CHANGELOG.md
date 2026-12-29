@@ -1,6 +1,6 @@
 # Search++: An enhanced search plugin for Notepad++
 
-## Version 0.9 -- December 29th, 2026
+## Version 0.9.0.1 -- December 29th, 2026
 
 * Fix incorrect display of trailing blank markers in history in context menus.
 

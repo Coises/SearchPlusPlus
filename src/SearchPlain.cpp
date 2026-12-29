@@ -162,6 +162,7 @@ bool progressiveSearch(ProgressInfo& pi) {
             }
             break;
         case SearchCommand::ReplaceAll:
+            sci.SetTarget(Scintilla::Span(found, found + length));
             sci.ReplaceTarget(pip.repl);
             if (req.command.scope == SearchCommand::Scope::Region && !pip.repl.empty()) {
                 sci.SetIndicatorCurrent(data.markIndicator);
