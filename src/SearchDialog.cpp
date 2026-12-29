@@ -252,15 +252,15 @@ LRESULT __stdcall subclassOther(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
                 break;
             case 'h': 
                 if (SearchCommand(data.buttonFindAll).verb != SearchCommand::Show)
-                    sc = SearchCommand(SearchCommand::Show, SearchCommand::All); break;
+                    sc = SearchCommand(SearchCommand::Show, SearchCommand::All);
                 break;
             case 'k': 
                 if (SearchCommand(data.buttonFindAll).verb != SearchCommand::Mark)
-                    sc = SearchCommand(SearchCommand::Mark, SearchCommand::All); break;
+                    sc = SearchCommand(SearchCommand::Mark, SearchCommand::All);
                 break;
             case 's': 
                 if (SearchCommand(data.buttonFindAll).verb != SearchCommand::Select)
-                    sc = SearchCommand(SearchCommand::Select, SearchCommand::All); break;
+                    sc = SearchCommand(SearchCommand::Select, SearchCommand::All);
                 break;
             }
             if (sc) {
@@ -279,10 +279,18 @@ LRESULT __stdcall subclassOther(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
     }
     case WM_KEYDOWN:
         if (isScintilla) break;
-        if ((lParam & KF_REPEAT) || !(GetKeyState(VK_CONTROL) & 0x8000) || wParam < L'A' || wParam > L'Z') break;
-        processToolsCommand(static_cast<unsigned char>(
-            GetKeyState(VK_SHIFT) & 0x8000 ? std::toupper(static_cast<unsigned char>(wParam))
-                                           : std::tolower(static_cast<unsigned char>(wParam))));
+        if ((GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) && wParam >= L'A' && wParam <= L'Z') {
+            if (!(lParam & KF_REPEAT)) {
+                processToolsCommand(static_cast<unsigned char>(
+                    GetKeyState(VK_SHIFT) & 0x8000 ? std::toupper(static_cast<unsigned char>(wParam))
+                                                   : std::tolower(static_cast<unsigned char>(wParam))));
+            }
+            return 0;
+        }
+        break;
+    case WM_CHAR:
+        if (!isScintilla && (GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) return 0;
+        break;
     }
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
