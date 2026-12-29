@@ -1,5 +1,13 @@
 # Search++: An enhanced search plugin for Notepad++
 
+## Version 0.9 -- December 29th, 2026
+
+* Fix incorrect display of trailing blank markers in history in context menus.
+
+* Avoid triggering a secondary exception during recovery when Notepad++ closes due to an exception it cannot isolate.
+
+* Add a Normalization drop-down list for plain text searches. Options include matching with Unicode canonical or compatibility equivalence, ignoring accents, and using full ASCII folding.
+
 ## Version 0.8 -- November 3rd, 2026
 
 * Fix failure to handle hidden lines markers correctly when executing **Show** commands with **Always hide all lines...** not checked and when executing the **Show only lines with shown text** command on the **Tools** menu.

@@ -19,6 +19,8 @@ Search++ uses the [C++ Mathematical Expression Toolkit Library
 
 * Search++ can search within selections (including column selections and multiple selections) and within marked text. Commands are available to Find All (send a list of matches to a search results window), Select, Mark or Show (hide all lines, then unhide lines with matches and mark the matches).
 
+* Plain text searches in Search++ can match canonically equivalent Unicode sequences, ignore accents or match with full ASCII folding. Case folding and word boundaries follow Unicode standards. 
+
 * Regular expression searches in Search++ perform a fully Unicode-based search using a customized combination of Boost.Regex and ICU4C. In particular, this produces fewer “surprising” results with Unicode characters above 0xFFFF (including most emoji) and when searching in documents using a DBCS code page (which in Notepad++ can be Chinese, Japanese or Korean files that are in the system default encoding instead of in Unicode).
 
 * Regular expression replacements in Search++ can include numeric calculations. The replacement syntax is similar to the one introduced in Columns++.

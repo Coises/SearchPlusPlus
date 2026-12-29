@@ -215,6 +215,8 @@ window.addEventListener("load", doPageLoad);
 
 <li><strong>Search++</strong> can search within selections (including column selections and multiple selections) and within marked text. Commands are available to <strong>Find All</strong> (send a list of matches to the <strong>Search++ Results</strong> window), <strong>Select</strong>, <strong>Mark</strong> or <strong>Show</strong> (hide all lines, then unhide lines with matches and style the matches).
 
+<li>Plain text searches in <strong>Search++</strong> can match canonically equivalent Unicode sequences, ignore accents or match with full ASCII folding. Case folding and word boundaries follow Unicode standards.
+
 <li>Regular expression searches in <strong>Search++</strong> perform a fully Unicode-based search using a customized combination of <a href="https://www.boost.org/doc/libs/latest/libs/regex/doc/html/index.html">Boost.Regex</a> and <a href="https://unicode-org.github.io/icu/userguide/icu4c/">ICU4C</a>. In particular, this produces fewer “surprising” results than the native Notepad++ search with Unicode characters above 0xFFFF (including most emoji) and when searching in documents using a DBCS code page (which in Notepad++ can be Chinese, Japanese or Korean files that are in the system default encoding instead of in Unicode).
 
 <li>Regular expression replacements in <strong>Search++</strong> can include numeric calculations. The <a href="#formulas">replacement syntax</a> is similar to the one introduced in <a href="https://github.com/Coises/ColumnsPlusPlus">Columns++</a>.
@@ -253,7 +255,7 @@ window.addEventListener("load", doPageLoad);
 
 <p class=note>In preliminary versions thus far there is a third button labeled <strong>ICU</strong>. ICU search is primarily intended for comparison testing during development; it may be removed before the first stable version. At present it provides a relatively straightforward implementation of finding (no replacing) in UTF-8 documents only using the regular expression engine built into ICU4C.</p>
 
-<p>A <strong>Plain</strong> text search is simple: it looks for exactly what you’ve entered in the Find box. Options further down in the dialog let you choose whether to match or ignore case and whether to search only for whole words. Stepwise plain text searches can proceed forward (right and down the page) or backward (left and up the page).</p>
+<p>A <strong>Plain</strong> text search looks for what you’ve entered in the Find box. Options further down in the dialog let you choose whether to match or ignore case, whether to search only for whole words, and what other variations to consider a match. Stepwise plain text searches can proceed forward (right and down the page) or backward (left and up the page).</p>
 
 <p>A regular expression (<strong>Regex</strong>) search allows you to specify a pattern to find and a replacement string that can reference parts of the pattern that matched. The <a href="#regular">Regular expressions</a> section of this help describes them in detail. Stepwise regular expression searches can only move forward (right and down the page).</p>
 
@@ -294,15 +296,38 @@ window.addEventListener("load", doPageLoad);
 
 <p>A detailed description of the available commands is provided in the <a href="#commands">Search commands</a> section of this help.</p>
 
-<h3 id="search-options">Search options<span class=headinglink> (<a href="#search-options">link</a>)</span></h3>
-
-<p>The search options are simple checkboxes you can enable or disable. Different options are available for different search engines:</p>
+<h3 id="search-options">Search options for plain text<span class=headinglink> (<a href="#search-options">link</a>)</span></h3>
 
 <ul>
 
 <li><strong>Match case</strong> indicates that the case of letters matters: that is, <strong>A</strong> is different from <strong>a</strong>. When this box is not checked, letters match regardless of case (<strong>A</strong> matches <strong>A</strong> or <strong>a</strong>).
 
-<li><strong>Whole word only</strong> indicates matches cannot match only part of a word (e.g., <strong>the</strong> will not match the “the” in <strong>anthem</strong>. This option is only available for plain text searches.
+<li><strong>Whole word only</strong> indicates matches cannot match only part of a word (e.g., <code>the</code> will not match the “the” in <code>anthem</code>). Differing from the native <strong>Notepad++</strong> search, Plain text search in <strong>Search++</strong> uses the definition of word boundaries developed as part of the <a href="https://www.unicode.org/reports/tr29/#Word_Boundaries">Unicode Standard</a>. This algorithm recognizes many common constructions one would usually regard as as whole words even though they contain characters other than letters and numbers; so <code>can</code> won’t match within <code>can't</code> and <code>345</code> won’t match within <code>12,345</code> when <strong>Whole word only</strong> is checked.
+
+<p class=note>Note the effect on number separators: you probably don’t want <strong>Whole word only</strong> checked when searching for a number in a CSV file. To search computer-readable source code for numbers that may be separated by commas alone it is better to use a simple regular expression.</p>
+
+<li><strong>Normalization</strong> selects the rules used to recognize matching characters or sequences of characters even though they might not be byte-for-byte identical. Except for <strong>None</strong>, all options normalize line endings, so any line ending (Unix, Macintosh or Windows) matches any other line ending. All normalizations respect the <strong>Match case</strong> setting:
+
+<ul>
+<li><strong>None</strong>: matches byte-for-byte identical sequences only (aside from case folding if <strong>Match case</strong> is not checked).
+<li><strong>Basic (canonical)</strong>: matches using Unicode canonical equivalence; characters match regardless of whether they are encoded as a single code point or as a base character with combining marks. This is the default.
+<li><strong>Ignore marks (accents)</strong>: matches using canonical equivalence, but without regard to combining marks (accents), so that <code>a</code> matches <code>ä</code> or <code>à</code>.
+<li><strong>Compatibility</strong>: matches using Unicode compatibility equivalence, which ignores many typographic differences, such as <code>ﬀ</code> and <code>ff</code> or <code>a</code>, <code>ⓐ</code>, <code>𝒶</code> and <code>𝖆</code>.
+<li><strong>Compatibility + ignore marks</strong>: combines compatibility equivalence and ignoring combining marks.
+<li><strong>ASCII</strong>: matches characters using their nearest ASCII equivalent (if there is one). This includes all the compatibility and ignore marks matches plus digraphs (<code>oe</code> matches <code>œ</code>), quotes (<code>"</code> matches <code>«</code>, <code>»</code>, <code>“</code>, <code>”</code>) and various other equivalences.
+<li><strong>ASCII (Danish/Norwegian)</strong>: is similar to ASCII but matches <code>Å</code>, <code>å</code>, <code>Ø</code> and <code>ø</code> to <code>Aa</code>, <code>aa</code>, <code>Oe</code> and <code>oe</code>.
+<li><strong>ASCII (German)</strong>: is similar to ASCII but matches <code>Ä</code>, <code>Ö</code>, <code>Ü</code>, <code>ä</code>, <code>ö</code> and <code>ü</code> to <code>Ae</code>, <code>Oe</code>, <code>Ue</code>, <code>ae</code>, <code>oe</code> and <code>ue</code>.
+</ul>
+
+</ul>
+
+<p class=note>See <a href="https://unicode.org/reports/tr15/#Canon_Compat_Equivalence">Unicode Standard Annex #15</a> for a full explanation of Unicode canonical and compatibility equivalence.
+
+<h3 id="search-options-regex">Search options for regular expressions<span class=headinglink> (<a href="#search-options">link</a>)</span></h3>
+
+<ul>
+
+<li><strong>Match case</strong> indicates that the case of letters matters: that is, <strong>A</strong> is different from <strong>a</strong>. When this box is not checked, letters match regardless of case (<strong>A</strong> matches <strong>A</strong> or <strong>a</strong>).
 
 <li><strong>Dot matches line breaks</strong> applies only to regular expression searches. It indicates that the period (<strong>.</strong>) matches any one Unicode code point. When not checked, the period does not match the characters that end lines in Notepad++ (linefeed and carriage return).
 
