@@ -1177,12 +1177,13 @@ bool PlainTextSearch::State::foldnorm(std::string_view source, std::string& resu
             continue;
         }
         if (work1[i] == '\r') {
-            if (++i == static_cast<int>(work1.length()) || work1[i] != '\n') {
-                result += '\n';
-                edits1.addReplace(1, 1);
-                linemap.push_back(static_cast<int>(result.length()));
+            result += '\n';
+            linemap.push_back(static_cast<int>(result.length()));
+            if (++i == static_cast<int>(work1.length()) || work1[i] != '\n') edits1.addReplace(1, 1);
+            else {
+                edits1.addReplace(2, 1);
+                ++i;
             }
-            else edits1.addReplace(1, 0);
             continue;
         }
         if (work1[i] == '\n') linemap.push_back(static_cast<int>(result.length() + 1));
