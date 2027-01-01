@@ -563,6 +563,25 @@ std::string_view PlainTextSearch::view    () const { return state ? state->match
 intptr_t         PlainTextSearch::vlen    () const { return state ? state->length_in_view   : 0; }
 intptr_t         PlainTextSearch::vpos    () const { return state ? state->position_in_view : 0; }
 
+std::vector<int> PlainTextSearch::vlln() const {
+    std::vector<int> map;
+    if (!state || state->buffer.linemap.empty()) return map;
+    size_t n = state->needle.linemap.size();
+    if (!n) return map;
+    if (state->needle.linemap.back() == state->needle.matching.length()) --n;
+    if (n == 1) map.push_back(static_cast<int>(state->matched_view.length()));
+    if (n <= 1) return map;
+    map.reserve(n);
+    int prev = static_cast<int>(state->matched_view.data() - state->buffer.utf.data());
+    int tlen = 0;
+    for (size_t i = 1; i < n; ++i) {
+        int len = state->buffer.buf2utf(state->buffer.linemap[state->matched_line - state->buffer.line + i]) - prev;
+        map.push_back(len);
+        tlen += len;
+    }
+    if (tlen < state->matched_view.length()) map.push_back(static_cast<int>(state->matched_view.length() - tlen));
+    return map;
+}
 
 bool PlainTextSearch::search(int timeout) {
     if (!state) return false;

@@ -25,6 +25,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include "PlainTextSearch.h"
 #include "RegularExpression.h"
 #include "SearchableFile.h"
 
@@ -56,8 +57,10 @@ struct FileSpecification {
 
 inline struct SearchInFilesCommonData {
     FileSpecification fileSpecification;
+    PlainTextSearch   pts;
     RegularExpression rx;
     MatchResults      matchResults;
     std::string       findString;
     concurrency::cancellation_token_source cancel_all_source;
+    bool              plainText = false;
 } sif;

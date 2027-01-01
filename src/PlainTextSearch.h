@@ -22,6 +22,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 #include "Framework/ScintillaCallEx.h"
 
 class PlainTextSearch {
@@ -55,6 +56,7 @@ public:
     intptr_t         position() const;
     std::string_view view() const;
     intptr_t         vlen() const;
+    std::vector<int> vlln() const;
     intptr_t         vpos() const;
     bool             search(int timeout = 0);
     bool             search(intptr_t from, intptr_t to, int timeout = 0);

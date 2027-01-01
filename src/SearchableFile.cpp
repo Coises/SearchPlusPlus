@@ -481,6 +481,43 @@ void SearchableFile::trueSearch() {
 
     // Search
 
+    if (sif.plainText) {
+        PlainTextSearch pts(sif.pts);
+        pts.setup(text, codepage);
+        status.store(Status::Searching, std::memory_order_relaxed);
+        std::vector<int> lineLengths;
+        while (pts.search(1000)) {
+            bytes_processed = pts.position();
+            if (!pts.length()) continue;
+            lineLengths = pts.vlln();
+            if (results.index.empty() || pts.line() != results.index.back().lineNumber) {
+                auto& mri = results.index.emplace_back();
+                mri.lineNumber = pts.line();
+                mri.length = lineLengths[0];
+                results.text += pts.view();
+            }
+            else if (lineLengths.size() > 1) results.text += pts.view().substr(lineLengths[0]);
+            results.index.back().matches.emplace_back(pts.vpos(), pts.vlen());
+            for (size_t i = 1; i < lineLengths.size(); ++i) {
+                auto& mri = results.index.emplace_back();
+                mri.lineNumber = pts.line() + 1;
+                mri.length = lineLengths[i];
+            }
+            ++matches_found;
+        }
+        message = pts.error();
+        if (message.empty()) {
+            bytes_processed = size;
+            status.store(Status::Finished, std::memory_order_relaxed);
+        }
+        else {
+            error = ErrorType::Searching;
+            status.store(Status::Error, std::memory_order_relaxed);
+        }
+        release();
+        return;
+    }
+
     RegularExpression rx(sif.rx);
     status.store(Status::Searching, std::memory_order_relaxed);
 

@@ -958,26 +958,24 @@ INT_PTR CALLBACK mainDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM l
             }
             sif.findString = ucd.findCntl.text();
 
-            if (!ucd.regex) {
-                std::string s;
-                for (size_t i = 0;;) {
-                    size_t j = sif.findString.find("\\E", i);
-                    if (j == std::string::npos) {
-                        if (i < sif.findString.length()) s += "\\Q" + sif.findString.substr(i) + "\\E";
-                        break;
-                    }
-                    if (i < j) s += "\\Q" + sif.findString.substr(i, j) + "\\E\\\\E";
-                    i = j + 2;
-                }
-                if (ucd.wholeWord) s = "\\b" + s + "\\b";
-                sif.rx.find(s, ucd.matchCase, false, false);
-            }
-            else {
+            if (ucd.regex) {
+                sif.plainText = false;
                 std::string rxerr = sif.rx.find(sif.findString, ucd.matchCase, ucd.dotAll, ucd.freeSpacing);
                 if (!rxerr.empty()) {
                     showScintillaTip(GetDlgItem(hwndDlg, IDC_SIF_FINDBOX), rxerr);
                     return FALSE;
                 }
+            }
+            else {
+                sif.plainText = true;
+                PlainTextSearch::Options ptopt;
+                ptopt.ignoreCase = !ucd.matchCase;
+                ptopt.wholeWord = ucd.wholeWord;
+                ptopt.normalization = PlainTextSearch::Options::Normalization::ASCII;
+                if (!sif.pts.find(sif.findString, ptopt)) {
+                    showScintillaTip(GetDlgItem(hwndDlg, IDC_SIF_FINDBOX), sif.pts.error());
+                    return FALSE;
+               }
             }
 
             processingStatus = ProcessingStatus::Scanning;
