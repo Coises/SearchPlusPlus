@@ -106,15 +106,17 @@
 #define IDC_SIF_REGEX                   1922
 #define IDC_SIF_MATCHCASE               1923
 #define IDC_SIF_WHOLEWORD               1924
-#define IDC_SIF_DOTALL                  1925
-#define IDC_SIF_FREESPACING             1926
-#define IDC_SIF_FINDBOX                 1927
-#define IDC_SIF_REPLBOX                 1928
-#define IDC_SIF_FIND                    1929
-#define IDC_SIF_CLOSECANCEL             1930
-#define IDC_SIF_REPLACE                 1931
-#define IDC_SIF_MESSAGE                 1932
-#define IDC_SIF_LIST                    1933
+#define IDC_SIF_NORM_LABEL              1925
+#define IDC_SIF_NORM                    1926
+#define IDC_SIF_DOTALL                  1927
+#define IDC_SIF_FREESPACING             1928
+#define IDC_SIF_FINDBOX                 1929
+#define IDC_SIF_REPLBOX                 1930
+#define IDC_SIF_FIND                    1931
+#define IDC_SIF_CLOSECANCEL             1932
+#define IDC_SIF_REPLACE                 1933
+#define IDC_SIF_MESSAGE                 1934
+#define IDC_SIF_LIST                    1935
 #define IDC_BOOKMARKS_USE               2001
 #define IDC_BOOKMARKS_EVERY             2002
 #define IDC_BOOKMARKS_FIRST             2003
@@ -167,7 +169,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        220
 #define _APS_NEXT_COMMAND_VALUE         40029
-#define _APS_NEXT_CONTROL_VALUE         2112
+#define _APS_NEXT_CONTROL_VALUE         2114
 #define _APS_NEXT_SYMED_VALUE           101
 #endif
 #endif

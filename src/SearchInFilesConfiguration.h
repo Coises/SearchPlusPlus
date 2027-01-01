@@ -68,7 +68,10 @@ inline struct UserConfigurationData {
     config<bool> dotAll       = { "sif period matches all"     , false };  // IDC_SIF_DOTALL     
     config<bool> freeSpacing  = { "sif free spacing"           , false };  // IDC_SIF_FREESPACING
     config<bool> matchCase    = { "sif match case"             , false };  // IDC_SIF_MATCHCASE  
-    config<bool> wholeWord    = { "sif match whole word only"  , false };  // IDC_SIF_WHOLEWORD  
+    config<bool> wholeWord    = { "sif match whole word only"  , false };  // IDC_SIF_WHOLEWORD
+
+    config<PlainTextSearch::Options::Normalization> ptNorm =
+        { "sif plain text normalization", PlainTextSearch::Options::Normalization::Canonical};
 
     config<FilterEngine> filterEngine = { "sif filter search engine", FilterEngine::Disabled };
 

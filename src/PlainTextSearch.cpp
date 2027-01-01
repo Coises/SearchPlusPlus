@@ -568,7 +568,7 @@ std::vector<int> PlainTextSearch::vlln() const {
     if (!state || state->buffer.linemap.empty()) return map;
     size_t n = state->needle.linemap.size();
     if (!n) return map;
-    if (state->needle.linemap.back() == state->needle.matching.length()) --n;
+    if (state->needle.linemap.back() == static_cast<int>(state->needle.matching.length())) --n;
     if (n == 1) map.push_back(static_cast<int>(state->matched_view.length()));
     if (n <= 1) return map;
     map.reserve(n);
@@ -579,7 +579,7 @@ std::vector<int> PlainTextSearch::vlln() const {
         map.push_back(len);
         tlen += len;
     }
-    if (tlen < state->matched_view.length()) map.push_back(static_cast<int>(state->matched_view.length() - tlen));
+    if (tlen < static_cast<int>(state->matched_view.length())) map.push_back(static_cast<int>(state->matched_view.length()) - tlen);
     return map;
 }
 

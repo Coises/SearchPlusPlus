@@ -224,40 +224,48 @@ LRESULT __stdcall subclassOther(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         RemoveWindowSubclass(hWnd, subclassOther, uIdSubclass);
         break;
     case WM_KEYDOWN:
-        if ((lParam & KF_REPEAT) || !(GetKeyState(VK_CONTROL) & 0x8000) || wParam < L'A' || wParam > L'Z') break;
-        switch (wParam) {
-        case 'F':
-            if (GetKeyState(VK_SHIFT) & 0x8000) {
-                SetFocus(plugin.currentScintilla());
-                closeSearchInFilesDialog();
-            }
-            else showSearchDialog();
-            break;
-        case 'N':
-            if (GetKeyState(VK_SHIFT) & 0x8000) {
-                if (!data.searchDialog) break;
-                if (data.searchDialog == data.dockingDialog) npp(NPPM_DMMHIDE, 0, data.searchDialog);
-                else ShowWindow(data.searchDialog, SW_HIDE);
-            }
-            else SetFocus(plugin.currentScintilla());
-            break;
-        case 'Q':
-            if (GetKeyState(VK_SHIFT) & 0x8000) {
-                SetFocus(plugin.currentScintilla());
-                if (data.searchDialog) {
-                    if (data.searchDialog == data.dockingDialog) npp(NPPM_DMMHIDE, 0, data.searchDialog);
-                    else ShowWindow(data.searchDialog, SW_HIDE);
+        if ((GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000) && wParam >= L'A' && wParam <= L'Z') {
+            if (!(lParam & KF_REPEAT)) {
+                switch (wParam) {
+                case 'F':
+                    if (GetKeyState(VK_SHIFT) & 0x8000) {
+                        SetFocus(plugin.currentScintilla());
+                        closeSearchInFilesDialog();
+                    }
+                    else showSearchDialog();
+                    break;
+                case 'N':
+                    if (GetKeyState(VK_SHIFT) & 0x8000) {
+                        if (!data.searchDialog) break;
+                        if (data.searchDialog == data.dockingDialog) npp(NPPM_DMMHIDE, 0, data.searchDialog);
+                        else ShowWindow(data.searchDialog, SW_HIDE);
+                    }
+                    else SetFocus(plugin.currentScintilla());
+                    break;
+                case 'Q':
+                    if (GetKeyState(VK_SHIFT) & 0x8000) {
+                        SetFocus(plugin.currentScintilla());
+                        if (data.searchDialog) {
+                            if (data.searchDialog == data.dockingDialog) npp(NPPM_DMMHIDE, 0, data.searchDialog);
+                            else ShowWindow(data.searchDialog, SW_HIDE);
+                        }
+                        hideHitlist();
+                        closeSearchInFilesDialog();
+                        closeExpandVisibleDialog();
+                    }
+                    break;
+                case 'R':
+                    if (GetKeyState(VK_SHIFT) & 0x8000) hideHitlist();
+                    else                                showHitlist();
+                    break;
                 }
-                hideHitlist();
-                closeSearchInFilesDialog();
-                closeExpandVisibleDialog();
             }
-            break;
-        case 'R':
-            if (GetKeyState(VK_SHIFT) & 0x8000) hideHitlist();
-            else                                showHitlist();
-            break;
+            return 0;
         }
+        break;
+    case WM_CHAR:
+        if ((GetKeyState(VK_CONTROL) & 0x8000) && !(GetKeyState(VK_MENU) & 0x8000)) return 0;
+        break;
     }
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
 }
@@ -383,9 +391,11 @@ void enableDisableDependentControls(HWND hwndDlg) {
     EnableWindow(GetDlgItem(hwndDlg, IDC_SIF_DATE_MIN ), dateFilter ? TRUE : FALSE);
     EnableWindow(GetDlgItem(hwndDlg, IDC_SIF_DATE_MAX ), dateFilter ? TRUE : FALSE);
 
-    EnableWindow(GetDlgItem(hwndDlg, IDC_SIF_DOTALL     ), regex ? TRUE  : FALSE);
-    EnableWindow(GetDlgItem(hwndDlg, IDC_SIF_FREESPACING), regex ? TRUE  : FALSE);
-    EnableWindow(GetDlgItem(hwndDlg, IDC_SIF_WHOLEWORD  ), regex ? FALSE : TRUE );
+    ShowWindow(GetDlgItem(hwndDlg, IDC_SIF_DOTALL     ), regex ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(hwndDlg, IDC_SIF_FREESPACING), regex ? SW_SHOW : SW_HIDE);
+    ShowWindow(GetDlgItem(hwndDlg, IDC_SIF_WHOLEWORD  ), regex ? SW_HIDE : SW_SHOW);
+    ShowWindow(GetDlgItem(hwndDlg, IDC_SIF_NORM_LABEL ), regex ? SW_HIDE : SW_SHOW);
+    ShowWindow(GetDlgItem(hwndDlg, IDC_SIF_NORM       ), regex ? SW_HIDE : SW_SHOW);
 
 }
 
@@ -454,6 +464,17 @@ void updateConfigFromControls(HWND hwndDlg) {
     ucd.freeSpacing.get(hwndDlg, IDC_SIF_FREESPACING);
     ucd.matchCase  .get(hwndDlg, IDC_SIF_MATCHCASE  );
     ucd.wholeWord  .get(hwndDlg, IDC_SIF_WHOLEWORD  );
+
+    switch (SendDlgItemMessage(hwndDlg, IDC_SIF_NORM, CB_GETCURSEL, 0, 0)) {
+    case 0 : ucd.ptNorm = PlainTextSearch::Options::Normalization::None                 ; break;
+    case 2 : ucd.ptNorm = PlainTextSearch::Options::Normalization::IgnoreMarks          ; break;
+    case 3 : ucd.ptNorm = PlainTextSearch::Options::Normalization::Compatible           ; break;
+    case 4 : ucd.ptNorm = PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks; break;
+    case 5 : ucd.ptNorm = PlainTextSearch::Options::Normalization::ASCII                ; break;
+    case 6 : ucd.ptNorm = PlainTextSearch::Options::Normalization::Nordic               ; break;
+    case 7 : ucd.ptNorm = PlainTextSearch::Options::Normalization::German               ; break;
+    default: ucd.ptNorm = PlainTextSearch::Options::Normalization::Canonical            ;
+    }
 
     ucd.filterEngine
         = SendDlgItemMessage(hwndDlg, IDC_SIF_FILTER_EXTENSION, BM_GETCHECK, 0, 0) == BST_CHECKED ? FilterEngine::Extension
@@ -636,6 +657,27 @@ INT_PTR CALLBACK mainDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM l
         ucd.matchCase  .put(hwndDlg, IDC_SIF_MATCHCASE  );
         ucd.wholeWord  .put(hwndDlg, IDC_SIF_WHOLEWORD  );
 
+        HWND hwndNorm = GetDlgItem(hwndDlg, IDC_SIF_NORM);
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"None"                        ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Basic (canonical)"           ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ignore marks (accents)"      ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility"               ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Compatibility + ignore marks"));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII"                       ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII (Danish/Norwegian)"    ));
+        SendMessage(hwndNorm, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"ASCII (German)"              ));
+        switch (ucd.ptNorm) {
+        case PlainTextSearch::Options::Normalization::None                 : SendMessage(hwndNorm, CB_SETCURSEL, 0, 0); break;
+        case PlainTextSearch::Options::Normalization::IgnoreMarks          : SendMessage(hwndNorm, CB_SETCURSEL, 2, 0); break;
+        case PlainTextSearch::Options::Normalization::Compatible           : SendMessage(hwndNorm, CB_SETCURSEL, 3, 0); break;
+        case PlainTextSearch::Options::Normalization::CompatibleIgnoreMarks: SendMessage(hwndNorm, CB_SETCURSEL, 4, 0); break;
+        case PlainTextSearch::Options::Normalization::ASCII                : SendMessage(hwndNorm, CB_SETCURSEL, 5, 0); break;
+        case PlainTextSearch::Options::Normalization::Nordic               : SendMessage(hwndNorm, CB_SETCURSEL, 6, 0); break;
+        case PlainTextSearch::Options::Normalization::German               : SendMessage(hwndNorm, CB_SETCURSEL, 7, 0); break;
+        default                                                            : SendMessage(hwndNorm, CB_SETCURSEL, 1, 0); break;
+        }
+
+
         switch (ucd.filterEngine) {
         case FilterEngine::Extension: CheckRadioButton(hwndDlg, IDC_SIF_FILTER_NONE, IDC_SIF_FILTER_REGEX, IDC_SIF_FILTER_EXTENSION); break;
         case FilterEngine::Exclude  : CheckRadioButton(hwndDlg, IDC_SIF_FILTER_NONE, IDC_SIF_FILTER_REGEX, IDC_SIF_FILTER_EXCLUDE  ); break;
@@ -694,6 +736,7 @@ INT_PTR CALLBACK mainDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM l
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_REGEX           ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_MATCHCASE       ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_WHOLEWORD       ), subclassOther, 0, 0);
+        SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_NORM            ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_DOTALL          ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_FREESPACING     ), subclassOther, 0, 0);
         SetWindowSubclass(GetDlgItem(hwndDlg, IDC_SIF_FIND            ), subclassOther, 0, 0);
@@ -971,7 +1014,7 @@ INT_PTR CALLBACK mainDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM l
                 PlainTextSearch::Options ptopt;
                 ptopt.ignoreCase = !ucd.matchCase;
                 ptopt.wholeWord = ucd.wholeWord;
-                ptopt.normalization = PlainTextSearch::Options::Normalization::ASCII;
+                ptopt.normalization = ucd.ptNorm;
                 if (!sif.pts.find(sif.findString, ptopt)) {
                     showScintillaTip(GetDlgItem(hwndDlg, IDC_SIF_FINDBOX), sif.pts.error());
                     return FALSE;
@@ -1040,6 +1083,8 @@ INT_PTR CALLBACK mainDialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM l
             .adjust(IDC_SIF_REGEX           , 0  , 0, 0.5 , 0)
             .adjust(IDC_SIF_MATCHCASE       , 0  , 0, 0.5 , 0)
             .adjust(IDC_SIF_WHOLEWORD       , 0  , 0, 0.5 , 0)
+            .adjust(IDC_SIF_NORM_LABEL      , 0  , 0, 0.5 , 0)
+            .adjust(IDC_SIF_NORM            , 0  , 0, 0.5 , 0)
             .adjust(IDC_SIF_DOTALL          , 0  , 0, 0.5 , 0)
             .adjust(IDC_SIF_FREESPACING     , 0  , 0, 0.5 , 0)
             .adjust(IDC_SIF_FINDBOX         , 0.5, 0, 0   , 0)
