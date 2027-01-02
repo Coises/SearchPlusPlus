@@ -1331,11 +1331,11 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 }
 
                 if (!options.strip && q < static_cast<int>(buffer.text.length())) {
-                    if (!p) break;
                     UChar32 u;
                     int t = q;
                     U8_NEXT(buffer.text.data(), t, static_cast<int>(buffer.text.length()), u);
                     if (U_GET_GC_MASK(u) & U_GC_M_MASK) {
+                        if (!p) break;
                         U8_BACK_1(reinterpret_cast<uint8_t*>(buffer.text.data()), 0, r);
                         p = r - bufferTo;
                         continue;
@@ -1343,9 +1343,9 @@ bool PlainTextSearch::State::searchBack(intptr_t from, intptr_t to, uint64_t tim
                 }
 
                 if (options.wholeWord) {
-                    if (!p) break;
                     if ( (r != 0 && !safeWord(buffer.text[r - 1]) && !wordBreaker->isBoundary(r))
                         || (q != static_cast<int>(buffer.text.length()) && !safeWord(buffer.text[q]) && !wordBreaker->isBoundary(q)) ) {
+                        if (!p) break;
                         U8_BACK_1(reinterpret_cast<uint8_t*>(buffer.text.data()), 0, r);
                         p = r - bufferTo;
                         continue;
