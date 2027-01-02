@@ -481,12 +481,20 @@ void SearchableFile::trueSearch() {
 
     // Search
 
+    if (text.empty()) {
+        bytes_processed = size;
+        status.store(Status::Finished, std::memory_order_relaxed);
+        release();
+        return;
+    }
+
     if (sif.plainText) {
         PlainTextSearch pts(sif.pts);
         pts.setup(text, codepage);
         status.store(Status::Searching, std::memory_order_relaxed);
         std::vector<int> lineLengths;
         while (pts.search(1000)) {
+            if (is_canceled()) return;
             bytes_processed = pts.position();
             if (!pts.length()) continue;
             lineLengths = pts.vlln();
@@ -500,7 +508,7 @@ void SearchableFile::trueSearch() {
             results.index.back().matches.emplace_back(pts.vpos(), pts.vlen());
             for (size_t i = 1; i < lineLengths.size(); ++i) {
                 auto& mri = results.index.emplace_back();
-                mri.lineNumber = pts.line() + 1;
+                mri.lineNumber = pts.line() + static_cast<intptr_t>(i);
                 mri.length = lineLengths[i];
             }
             ++matches_found;
